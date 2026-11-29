@@ -120,6 +120,9 @@ begin
     'status', o.status,
     'type', o.order_type,
     'done', o.completed_at is not null,   -- 栏位在第 6 部分加；店员按完成或 Delyva 送达
+    -- 付款资料（hitpay.sql 才有这几栏）：用 to_jsonb 读，没跑 hitpay.sql 时是空；重跑本文件也不会把 hitpay.sql 加的 pay 弄丢（2026-11-29）
+    'pay', case when to_jsonb(o)->>'pay_provider' is null then null else jsonb_build_object(
+      'provider', to_jsonb(o)->>'pay_provider', 'status', to_jsonb(o)->>'pay_status', 'method', to_jsonb(o)->>'pay_method') end,
     'courier', case when o.courier_order_id is null then null else jsonb_build_object(
       'status', o.courier_status,
       'service', o.courier_service,
