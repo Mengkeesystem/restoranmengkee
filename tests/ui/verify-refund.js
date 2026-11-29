@@ -9,10 +9,11 @@ const orders=[
 const proofs=[{id:1,order_id:13,path:"13/a.jpg",created_at:NOW,created_by:"staff@x"}], refunds=[{id:1,order_id:13,amount:5,reason:"漏单 / 少餐",mode:"hitpay",status:"done",created_at:NOW,created_by:"boss@x"}];
 const TINY="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 const MODE=location.hash.includes("mgr")?"manager":"admin";
-function Q(t){ const st={t,op:"select"}; const q={select:()=>q,gte:()=>q,lt:()=>q,order:()=>q,limit:()=>q,range:()=>q,in:()=>q,eq:()=>q,
+function Q(t){ const st={t,op:"select"}; const q={select:()=>q,gte:(c,v)=>{st.gte=v;return q;},or:(x)=>{st.or=x;return q;},lt:()=>q,order:()=>q,limit:()=>q,range:()=>q,in:()=>q,eq:()=>q,
   update:(v)=>{st.op="update";st.v=v;return q;}, insert:(v)=>{st.op="insert";st.v=v;return q;},
   then:(res,rej)=>Promise.resolve(run(st)).then(res,rej)}; return q; }
-function run(st){ __log.push([st.t,st.op,st.v]);
+function run(st){ __log.push([st.t,st.op,st.v,st.or,st.gte]);
+  if(st.t==="web_orders"&&st.op==="select"&&st.or) return {data:[{id:99,ref:"MK0901-9999",outlet:"OKR",order_type:"pickup",customer_name:"老客",customer_phone:"0123339999",amount:30,message:"x",status:"paid",created_at:"2026-09-01T04:00:00Z",confirmed_at:"2026-09-01T04:01:00Z",confirmed_by:"HitPay",outlet_idx:0,pay_provider:"hitpay"}],error:null};
   if(st.t==="web_orders"){ if(st.op==="update"){ if(st.v.completed_at&&!proofs.some(p=>p.order_id===window.__doneId)&&!/没拍照确认/.test(st.v.completed_by||"")) return {error:{message:"need_proof: 请先拍照"}}; return {error:null}; } return {data:orders,error:null}; }
   if(st.t==="web_order_proofs"){ if(st.op==="insert"){ proofs.push({id:9,created_at:new Date().toISOString(),created_by:"boss@x",...st.v}); return {error:null}; } return {data:proofs,error:null}; }
   if(st.t==="web_refunds") return {data:refunds,error:null};
@@ -82,6 +83,17 @@ for(const [mode,w] of [["admin",1280],["mgr",393]]){
     const up2=await p.evaluate(()=>__log.filter(x=>x[0]==="web_orders"&&x[1]==="update").pop());
     ck(up2&&/没拍照确认/.test(JSON.stringify(up2[2]||{})),'  ……送出的 completed_by 带「没拍照确认」（数据库才会放行、操作记录看得到）');
   }
+  // 订单页：看更久以前的订单 + 搜参考号（只显示，不响铃）
+  ck(await p.locator('#dr').count()===1&&await p.locator('#rq').count()===1,'订单页有「最近几天」选单和搜索框');
+  await p.selectOption('#dr','14'); await p.waitForTimeout(700);
+  const last=await p.evaluate(()=>__log.filter(x=>x[0]==="web_orders"&&x[1]==="select"&&!x[3]).pop());
+  ck(last&&(Date.now()-Date.parse(last[4]))/86400000>13,'选「最近 14 天」→ 向数据库要 14 天内的订单');
+  await p.fill('#rq','9999'); await p.waitForTimeout(1200);
+  ck(await p.evaluate(()=>__log.some(x=>x[0]==="web_orders"&&x[3]&&/9999/.test(x[3]))),'搜「9999」→ 按参考号/电话去数据库找');
+  await p.click('#tabs button[data-k=paid]'); await p.waitForTimeout(300);
+  ck(await card('MK0901-9999').count()===1,'  ……更早的订单（9 月）出现在「已收款」里，可以点退款');
+  ck(/搜到 1 张更早的订单/.test(await p.locator('#tabs').innerText()),'  ……并提示「搜到 1 张更早的订单」');
+  ck(!/MK0901-9999/.test(await p.locator('#topBars').innerText()),'  ……旧订单只显示，不会出现在「新订单」响铃条里');
   ck(errs.length===0,'没有 JS 错误 '+JSON.stringify(errs));
   await ctx.close();
 }

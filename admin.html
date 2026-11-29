@@ -148,6 +148,7 @@ if(!B.supabaseUrl || !B.supabaseAnonKey || !window.supabase){
 /* 登录状态存在这台装置上、自动续期；只有按「登出」才会登出（2026-11-23：店员不能因为登出而漏掉订单） */
 const sb = window.supabase.createClient(B.supabaseUrl, B.supabaseAnonKey, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:false}});
 let manualOut=false, outAlarm=null;
+let rangeDays=3, refQ="", quietNext=false, searchRows=[], searchT=null;   /* 订单页：看最近几天 + 按参考号/电话搜索（2026-11-29） */
 let me=null, role="admin", myOutlets=[], tab="pending", outletF="", orders=[], seen=new Set(), first=true, timer=null;
 
 /* 提示音（新订单） */
@@ -262,10 +263,13 @@ async function boot(){
     manualOut=true; me=null; pendAlarm.clear(); clearInterval(alarmT); alarmT=null; drawNewBar(); updWarn(); await sb.auth.signOut(); $("viewBtn").hidden=true; $("staffBtn").hidden=true; $("auditBtn").hidden=true; $("m86Btn").hidden=true; role="admin"; myOutlets=[]; outletF=""; sumOutlet=""; view="orders"; history.replaceState(null,"",location.pathname); loginView(); };
   app.innerHTML = `<div id="ordView"><div class="hint">🔔 客人在 HitPay 付款成功后，订单会<b>自动变成「已收款」并响铃</b>，不用手动确认。请保持这个页面开着（声音打开），或开启下面的「手机通知」（关掉网页、锁屏也会响）。客人不会另外发 WhatsApp，订单内容就在下面。</div>
     <div class="hint pushbox" id="pushBox" hidden></div>
-    <div class="bar"><select id="of">${mine.length>1||role==="admin"?`<option value="">${role==="admin"?"全部分店":"我的全部分店"}</option>`:""}${mine.map(o=>`<option ${o.name===outletF?"selected":""}>${esc(o.name)}</option>`).join("")}</select><span class="live"><i></i>自动更新中（每 5 秒）</span><button type="button" id="sndBtn" class="btn sm">🔕 点这里开启提示音</button><button type="button" id="dvBtn" class="btn alt sm" hidden>🛵 设定 Delyva 通知</button><span id="dvSt" class="mut"></span></div>
+    <div class="bar"><select id="of">${mine.length>1||role==="admin"?`<option value="">${role==="admin"?"全部分店":"我的全部分店"}</option>`:""}${mine.map(o=>`<option ${o.name===outletF?"selected":""}>${esc(o.name)}</option>`).join("")}</select><select id="dr" title="订单显示几天内的"><option value="3">最近 3 天</option><option value="7">最近 7 天</option><option value="14">最近 14 天</option><option value="30">最近 30 天</option></select><input id="rq" type="search" placeholder="🔍 搜参考号/电话" autocomplete="off" style="max-width:230px"><span class="live"><i></i>自动更新中（每 5 秒）</span><button type="button" id="sndBtn" class="btn sm">🔕 点这里开启提示音</button><button type="button" id="dvBtn" class="btn alt sm" hidden>🛵 设定 Delyva 通知</button><span id="dvSt" class="mut"></span></div>
     <div class="tabs" id="tabs"></div><div id="list"></div></div><div id="sumView" hidden></div><div id="staffView" hidden></div><div id="m86View" hidden></div><div id="auditView" hidden></div>`;
   $("viewBtn").hidden=false; $("viewBtn").onclick=()=>setView(view==="summary"?"orders":"summary");
   $("of").onchange=e=>{ outletF=e.target.value; render(); };
+  $("dr").value=String(rangeDays); $("rq").value=refQ;
+  $("dr").onchange=e=>{ rangeDays=+e.target.value||3; quietNext=true; load(); };   /* 换天数：多出来的旧订单不要当「新订单」响铃 */
+  $("rq").oninput=e=>{ refQ=e.target.value.replace(/[^A-Za-z0-9-]/g,"").slice(0,20); clearTimeout(searchT); searchT=setTimeout(()=>{ quietNext=true; load(); },400); };
   /* Delyva 连线状态：显示在提示音按钮旁边，方便排查（还没部署 web-delyva 就当没有外送功能） */
   fn("status").then(r=>{ dcfg=r; if(r&&r.configured&&role==="admin") $("dvBtn").hidden=false;
       $("dvSt").textContent = r&&r.configured ? `🛵 Delyva 已连接（${r.company||"-"}${r.secret?"":"，未设 API Secret"} · 程序版本 ${r.version||"旧版"}）` : "🛵 Delyva：还没填 API Key / Customer ID"; render(); })
@@ -283,8 +287,8 @@ async function load(){
   if(loadBusy) return; loadBusy=true; try{ await load0(); } finally{ loadBusy=false; } }
 async function load0(){
   await ensureSession(false);
-  const since=new Date(Date.now()-3*24*3600*1000).toISOString();
-  const q=c=>sb.from("web_orders").select(c).gte("created_at",since).order("created_at",{ascending:false}).limit(300);
+  const since=new Date(Date.now()-rangeDays*24*3600*1000).toISOString();
+  const q=c=>sb.from("web_orders").select(c).gte("created_at",since).order("created_at",{ascending:false}).limit(rangeDays>3?1000:300);
   let {data, error} = await q(hasCourierCols?COLS+COLS_DEL+(hasDoneCols?COLS_DONE:"")+(hasPayCols?COLS_PAY:""):COLS);
   if(error&&hasPayCols&&/pay_|paid_|column|42703/i.test(error.message+error.code)){ hasPayCols=false; ({data, error} = await q(hasCourierCols?COLS+COLS_DEL+(hasDoneCols?COLS_DONE:""):COLS)); }   /* 还没跑 hitpay.sql */
   if(error&&hasDoneCols&&/completed_|column|42703/i.test(error.message+error.code)){ hasDoneCols=false; ({data, error} = await q(hasCourierCols?COLS+COLS_DEL:COLS)); }   /* 还没跑新版 delivery.sql（第 6 部分） */
@@ -292,10 +296,19 @@ async function load0(){
   if(error&&/jwt|expired|401|PGRST30|invalid.*token/i.test(error.message+(error.code||""))){ if(await ensureSession(true)) ({data, error} = await q(hasCourierCols?COLS+COLS_DEL+(hasDoneCols?COLS_DONE:"")+(hasPayCols?COLS_PAY:""):COLS)); }   /* 登录牌过期：先续期再试一次 */
   if(error){ failN++; updWarn(); if($("list")&&!orders.length) $("list").innerHTML=`<div class="err">读取失败：${esc(error.message)}（会自动重试）</div>`; return; }
   failN=0; lastOk=Date.now(); updWarn();
-  const fresh = data.filter(o=>alertable(o) && !seen.has(o.id));
+  const quiet=quietNext; quietNext=false;   /* 刚换了天数/搜索：这次读到的旧订单只显示，不响铃 */
+  const fresh = quiet ? [] : data.filter(o=>alertable(o) && !seen.has(o.id));
   data.forEach(o=>{ if(alertable(o)) seen.add(o.id); });
-  orders=data;
-  try{ await loadExtras(data); }catch(e){}
+  /* 搜参考号/电话：不管多久以前的订单都找出来（只显示，不响铃）。找不到/出错就当没有 */
+  searchRows=[];
+  if(refQ.length>=3){ try{
+    const cols=hasCourierCols?COLS+COLS_DEL+(hasDoneCols?COLS_DONE:"")+(hasPayCols?COLS_PAY:""):COLS;
+    const r=await sb.from("web_orders").select(cols).or(`ref.ilike.%${refQ}%,customer_phone.ilike.%${refQ}%`).order("created_at",{ascending:false}).limit(30);
+    if(!r.error&&r.data) searchRows=r.data.filter(o=>!data.some(d=>d.id===o.id));
+  }catch(e){} }
+  orders=data.concat(searchRows);
+  searchRows.forEach(o=>seen.add(o.id));
+  try{ await loadExtras(orders); }catch(e){}
   /* 新订单 → 响到店员按「知道了」。刚打开页面：20 分钟内、这台装置还没确认过的已收款订单也照样响（手机锁屏/页面被关掉后回来不会漏） */
   const alarmRows = first ? fresh.filter(o=>!ackIds.includes(o.id)&&!isDone(o)&&Date.now()-new Date(o.paid_at||o.confirmed_at||o.created_at)<20*60000) : fresh.filter(o=>!ackIds.includes(o.id));
   alarmPrune(data);
@@ -449,6 +462,7 @@ function render(newIds){
   const cnt={pending:0,paid:0,done:0,rejected:0,cancel:0}; list.forEach(o=>cnt[tabOf(o)]++);
   $("tabs").innerHTML=[["pending","待确认"],["paid","已收款"],["done","已完成"],["cancel","已取消"],["rejected","已拒绝"]].map(([k,l])=>`<button class="${tab===k?"on":""}" data-k="${k}">${l}<span class="n">${cnt[k]}</span></button>`).join("");
   $("tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{ tab=b.dataset.k; render(); });
+  if(searchRows.length) $("tabs").insertAdjacentHTML("beforeend",`<span class="mut" style="margin-left:8px">🔍 搜到 ${searchRows.length} 张更早的订单（在各分页里）</span>`);
   const rows=list.filter(o=>tabOf(o)===tab);
   $("list").innerHTML = rows.length? rows.map(o=>{
     const old = o.status==="pending" && (Date.now()-new Date(o.created_at))>30*60000;
