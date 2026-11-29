@@ -487,7 +487,7 @@ function proofHTML(o){
   if(!ps.length){
     const late=o.order_type==="delivery"&&(o.courier_status||0)>=500;
     if(dn) return `<div class="proof"><span class="mut">⚠️ 这张单没有出餐照片。</span></div>`;
-    return `<div class="proof need"><b>📸 出餐拍照（必须）</b><div class="mut">食物准备好、打包好后，请<b>先拍照</b>（要拍到全部餐点和袋子），拍了才能按「完成」。照片会留作证明，万一客人投诉东西少可以查。${o.order_type==="delivery"?"外送单请在骑手取餐前拍好。":""}</div>
+    return `<div class="proof need"><b>📸 出餐拍照（强烈建议）</b><div class="mut">食物准备好、打包好后，请<b>先拍照</b>（要拍到全部餐点和袋子）。照片会留作证明，万一客人投诉东西少可以查。<b>没拍照也可以按「完成」，但要二次确认，万一有问题由你负责。</b>${o.order_type==="delivery"?"外送单请在骑手取餐前拍好。":""}</div>
       ${late?`<div class="err">⚠️ 骑手已经取餐了，但还没有出餐照片！</div>`:""}
       <div class="acts"><button class="btn sm" data-shot="${o.id}" ${b?"disabled":""}>${b?"上传中…":"📸 拍照上传"}</button></div></div>`;
   }
@@ -572,11 +572,15 @@ function openRefund(id){
 
 async function doneAct(b){
   const on=b.dataset.done==="1";
-  if(on&&hasProof&&!(proofs[+b.dataset.id]||[]).length){ alert("请先拍照上传出餐照片，再按完成。\n（在订单上的「📸 拍照上传」）"); return; }
-  if(!confirm(on ? `订单 ${b.dataset.ref} ${b.dataset.del?"确定已送达？\n（用 Delyva 的单，送达后会自动完成，不用按）":"确定客人已取餐？"}` : `把订单 ${b.dataset.ref} 撤回「已收款」？`)) return;
+  const noPhoto=on&&hasProof&&!(proofs[+b.dataset.id]||[]).length;
+  if(noPhoto){   /* 没拍照：要确认两次，并告知自己负责（2026-11-29 业主） */
+    if(!confirm(`⚠️ 订单 ${b.dataset.ref} 还没有出餐照片！\n\n没拍照就完成的话，万一客人投诉东西少/漏了，没有证据可以查，需要由你自己负责。\n\n建议先按「取消」，去拍照上传。\n\n仍然要在没拍照的情况下继续吗？`)) return;
+    if(!confirm(`再确认一次：订单 ${b.dataset.ref} 没有出餐照片，你确定要完成吗？\n\n按「确定」＝ 我知道没拍照，万一有问题由我负责。这个操作会记在「操作记录」里。`)) return;
+  }
+  if(!noPhoto && !confirm(on ? `订单 ${b.dataset.ref} ${b.dataset.del?"确定已送达？\n（用 Delyva 的单，送达后会自动完成，不用按）":"确定客人已取餐？"}` : `把订单 ${b.dataset.ref} 撤回「已收款」？`)) return;
   b.disabled=true;
-  const {error}=await sb.from("web_orders").update(on?{completed_at:new Date().toISOString(),completed_by:me.email}:{completed_at:null,completed_by:null}).eq("id",+b.dataset.id).eq("status","paid");
-  if(error){ alert(/need_proof/.test(error.message)?"请先拍照上传出餐照片，再按完成。":"更新失败："+error.message); b.disabled=false; return; }
+  const {error}=await sb.from("web_orders").update(on?{completed_at:new Date().toISOString(),completed_by:me.email+(noPhoto?" · 没拍照确认":"")}:{completed_at:null,completed_by:null}).eq("id",+b.dataset.id).eq("status","paid");
+  if(error){ alert(/need_proof/.test(error.message)?"数据库还不允许「没拍照完成」。请老板在 Supabase SQL Editor 跑一次 supabase/proof-waive.sql，或先拍照上传。":"更新失败："+error.message); b.disabled=false; return; }
   await load();
 }
 async function act(b){

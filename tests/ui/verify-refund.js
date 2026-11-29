@@ -12,8 +12,8 @@ const MODE=location.hash.includes("mgr")?"manager":"admin";
 function Q(t){ const st={t,op:"select"}; const q={select:()=>q,gte:()=>q,lt:()=>q,order:()=>q,limit:()=>q,range:()=>q,in:()=>q,eq:()=>q,
   update:(v)=>{st.op="update";st.v=v;return q;}, insert:(v)=>{st.op="insert";st.v=v;return q;},
   then:(res,rej)=>Promise.resolve(run(st)).then(res,rej)}; return q; }
-function run(st){ __log.push([st.t,st.op]);
-  if(st.t==="web_orders"){ if(st.op==="update"){ if(st.v.completed_at&&!proofs.some(p=>p.order_id===window.__doneId)) return {error:{message:"need_proof: 请先拍照"}}; return {error:null}; } return {data:orders,error:null}; }
+function run(st){ __log.push([st.t,st.op,st.v]);
+  if(st.t==="web_orders"){ if(st.op==="update"){ if(st.v.completed_at&&!proofs.some(p=>p.order_id===window.__doneId)&&!/没拍照确认/.test(st.v.completed_by||"")) return {error:{message:"need_proof: 请先拍照"}}; return {error:null}; } return {data:orders,error:null}; }
   if(st.t==="web_order_proofs"){ if(st.op==="insert"){ proofs.push({id:9,created_at:new Date().toISOString(),created_by:"boss@x",...st.v}); return {error:null}; } return {data:proofs,error:null}; }
   if(st.t==="web_refunds") return {data:refunds,error:null};
   return {data:[],error:null}; }
@@ -27,22 +27,25 @@ window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:{u
 (async()=>{const b=await chromium.launch(); let bad=0; const ck=(c,m)=>{ console.log((c?"✅ ":"❌ ")+m); if(!c) bad++; };
 for(const [mode,w] of [["admin",1280],["mgr",393]]){
   const ctx=await b.newContext({viewport:{width:w,height:1000},timezoneId:"Asia/Kuala_Lumpur"}); const p=await ctx.newPage(); const errs=[], dlg=[];
-  p.on('pageerror',e=>errs.push(e.message)); p.on('dialog',d=>{ dlg.push(d.message()); d.accept(); });
+  p.on('pageerror',e=>errs.push(e.message)); let dismissNth=0; p.on('dialog',d=>{ dlg.push(d.message()); if(dismissNth&&dlg.length===dismissNth) d.dismiss(); else d.accept(); });
   await p.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:MOCK}));
   await p.route('**/admin.html',async r=>{const res=await r.fetch();let t=await res.text();t=t.replace(/ integrity="[^"]*"/,'');r.fulfill({response:res,body:t});});
   await p.goto('http://localhost:8765/admin.html#'+mode); await p.waitForTimeout(1500);
   await p.click('#tabs button[data-k=paid]'); await p.waitForTimeout(300);
   console.log('---',mode,w);
   const card=(ref)=>p.locator('.ord',{hasText:ref});
-  ck(await card('MK1101-1111').locator('.proof.need').count()===1,'没拍照的单 → 红框「📸 出餐拍照（必须）」');
+  ck(await card('MK1101-1111').locator('.proof.need').count()===1,'没拍照的单 → 红框「📸 出餐拍照（强烈建议）」');
   ck(await card('MK1101-2222').locator('.proof.need .err').count()===1,'外送单骑手已取餐但没照片 → 红字警告');
   ck(await card('MK1101-3333').locator('.proof.ok .pth').count()===1,'有照片的单 → 绿框 + 缩图');
   ck(/已退款 RM 5\.00/.test(await card('MK1101-3333').innerText()),'已部分退款的单 → 标签「已退款 RM 5.00」+ 退款记录');
   ck((await card('MK1101-1111').locator('button[data-refund]').count())===(mode==="admin"?1:0),'退款按钮：管理员有、分店经理没有');
-  // 没拍照按完成 → 挡下
-  await card('MK1101-1111').locator('button[data-done]').click(); await p.waitForTimeout(300);
-  ck(dlg.some(x=>/先拍照/.test(x)),'没拍照按「完成」→ 提示先拍照（没有送出更新）');
-  ck(!(await p.evaluate(()=>__log.some(x=>x[0]==="web_orders"&&x[1]==="update"))),'  ……也没有送去数据库');
+  // 没拍照按完成 → 要确认两次（第一次警告、第二次再确认）；第二次按取消就不送出
+  dismissNth=dlg.length+2;
+  await card('MK1101-1111').locator('button[data-done]').click(); await p.waitForTimeout(400);
+  ck(dlg.slice(-2).length===2&&/没有出餐照片/.test(dlg.slice(-2)[0])&&/自己负责/.test(dlg.slice(-2)[0]),'没拍照按「完成」→ 第一次确认：警告没有照片、要自己负责');
+  ck(/再确认一次/.test(dlg.slice(-2)[1]),'  ……第二次确认：再确认一次');
+  ck(!(await p.evaluate(()=>__log.some(x=>x[0]==="web_orders"&&x[1]==="update"))),'  ……第二次按取消 → 没有送去数据库');
+  dismissNth=0;
   // 拍照上传
   const png=await p.evaluate(()=>{const c=document.createElement("canvas");c.width=640;c.height=480;const x=c.getContext("2d");x.fillStyle="#c33";x.fillRect(0,0,640,480);return c.toDataURL("image/png").split(",")[1];});
   await p.evaluate(()=>{}); await card('MK1101-1111').locator('button[data-shot]').evaluate(el=>{ window.__noop=1; });
@@ -71,6 +74,13 @@ for(const [mode,w] of [["admin",1280],["mgr",393]]){
     await card('MK1101-1111').locator('button[data-refund]').click(); await p.waitForTimeout(200);
     ck(/最多还能退 RM 29\.80/.test(await p.textContent('.ibox')),'再开退款窗：最多还能退 29.80');
     await p.click('#rf_x');
+  }
+  // 没拍照、两次都确认 → 送出，completed_by 带「没拍照确认」（用外送单 MK1101-2222）
+  if(await card('MK1101-2222').count()){
+    const n0=dlg.length; await card('MK1101-2222').locator('button[data-done]').click(); await p.waitForTimeout(500);
+    ck(dlg.length-n0===2,'没拍照、两次都按确定 → 共跳 2 次确认（'+(dlg.length-n0)+'）');
+    const up2=await p.evaluate(()=>__log.filter(x=>x[0]==="web_orders"&&x[1]==="update").pop());
+    ck(up2&&/没拍照确认/.test(JSON.stringify(up2[2]||{})),'  ……送出的 completed_by 带「没拍照确认」（数据库才会放行、操作记录看得到）');
   }
   ck(errs.length===0,'没有 JS 错误 '+JSON.stringify(errs));
   await ctx.close();
