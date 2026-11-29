@@ -29,7 +29,7 @@
 //   分店自己的账号：…/web-hitpay?a=<分店序号>（例如 ?a=0）
 // =====================================================================
 
-const VERSION = "2026-11-28a";
+const VERSION = "2026-11-29a";
 const env = (k: string, d = "") => (Deno.env.get(k) ?? d).trim();
 const SB_URL = env("SUPABASE_URL");
 const SRK = env("SUPABASE_SERVICE_ROLE_KEY");
@@ -153,7 +153,18 @@ async function off86(oi: number): Promise<Set<string>> {
   catch (e) { console.log(`off86 read failed (跑过 menu86.sql 吗？): ${String((e as Error).message).slice(0, 120)}`); }
   off86Cache.set(oi, { at: Date.now(), set }); return set;
 }
-async function priceOrder(S: any, a: { cart: unknown; notes: unknown; voucher: unknown; del: boolean; oi: number; fee: number | null; feeTag: string }) {
+/* 优惠码「每个电话限用一次」（2026-11-29）：config.js 的优惠码写 oncePerPhone:true 才限。
+ * 算「用过」= 同一个电话（去符号、60 开头当 0）已有【已付款】的单、或 10 分钟内已建好付款页的待付款单（别张），订单讯息里有这个码的那一行。
+ * 取消/逾期/被拒的单不算，所以付款没成功可以再用。不用新 SQL：直接查 web_orders。 */
+const phoneKey = (p: unknown) => { let d = String(p || "").replace(/\D/g, ""); if (d.startsWith("60")) d = "0" + d.slice(2); return d; };
+async function voucherUsedBy(code: string, phone: string, selfId: unknown): Promise<boolean> {
+  const pk = phoneKey(phone); if (pk.length < 8) return true;   // 没有可核对的电话 → 当作用过（不让白拿）
+  const rows = await db(`web_orders?status=in.(paid,pending)&message=ilike.${encodeURIComponent("*优惠码: " + code + " (*")}&select=id,status,created_at,pay_id,customer_phone,message&order=created_at.desc&limit=300`);
+  const now = Date.now();
+  return (rows || []).some((r: any) => r.id !== selfId && phoneKey(r.customer_phone) === pk && String(r.message || "").includes(`优惠码: ${code} (`)
+    && (r.status === "paid" || (r.status === "pending" && r.pay_id && now - Date.parse(r.created_at) < PENDING_MS + 60000)));
+}
+async function priceOrder(S: any, a: { cart: unknown; notes: unknown; voucher: unknown; del: boolean; oi: number; fee: number | null; feeTag: string; phone?: unknown; selfId?: unknown }) {
   const B = priceBook(S), outlet = (S.outlets || [])[a.oi];
   if (!outlet) throw new UserError("分店不对");
   if (!a.cart || typeof a.cart !== "object" || Array.isArray(a.cart)) throw new UserError("购物车是空的");
@@ -191,6 +202,7 @@ async function priceOrder(S: any, a: { cart: unknown; notes: unknown; voucher: u
       if (v.maxOff) off = Math.min(off, v.maxOff);
       disc = r2(Math.min(off, sub));
     }
+    if (v.oncePerPhone && disc > 0 && await voucherUsedBy(code, String(a.phone || ""), a.selfId)) throw new UserError("这个优惠码每个电话号码只能用一次，您已经用过了，请移除优惠码后再下单");
     const desc = v.title || (v.type === "percent" ? `${v.value}% off` : v.type === "amount" ? `-${money(S, v.value)}` : "");
     vLine = `优惠码: ${code} (${desc})${disc > 0 ? " −" + money(S, disc) : ""}${v.type === "gift" && v.gift ? " · " + v.gift : ""}${sub < (v.minSpend || 0) ? " ⚠️ 未达最低消费" : ""}`;
   }
@@ -279,7 +291,7 @@ async function pay(req: Request, b: any) {
   if (!acct) throw new Error("还没设定 HitPay API key（WEB_HITPAY_API_KEY）");
 
   // 先不算运费，得出食物+打包盒+SST；外送单的运费 = 订单金额 − 这些，再跟重新报价比
-  const base = await priceOrder(S, { cart: b.cart, notes: b.notes, voucher: b.voucher, del, oi, fee: 0, feeTag: "" });
+  const base = await priceOrder(S, { cart: b.cart, notes: b.notes, voucher: b.voucher, del, oi, fee: 0, feeTag: "", phone: o.customer_phone, selfId: o.id });
   let fee = 0, feeTag = "";
   if (del) {
     // 客人看到的运费：网页会一起送来（凑整后金额反推会差几 sen）；旧网页没送就用 订单金额 − 其他项 反推
@@ -294,7 +306,7 @@ async function pay(req: Request, b: any) {
       if (Math.abs(q.fee - claimed) > 0.005) console.log(`pay ${o.ref} fee: customer ${claimed} / now ${q.fee} (${q.tag})`);
     }
   }
-  const P = await priceOrder(S, { cart: b.cart, notes: b.notes, voucher: b.voucher, del, oi, fee, feeTag });
+  const P = await priceOrder(S, { cart: b.cart, notes: b.notes, voucher: b.voucher, del, oi, fee, feeTag, phone: o.customer_phone, selfId: o.id });
   if (Math.abs(P.total - Number(o.amount)) > 0.01) {
     await patch(o.id, { status: "rejected", confirmed_at: new Date().toISOString(), confirmed_by: `系统：金额不符（应付 ${P.total.toFixed(2)}）` }, "&status=eq.pending");
     console.log(`pay ${o.ref} amount mismatch: order ${o.amount} vs server ${P.total}`);
