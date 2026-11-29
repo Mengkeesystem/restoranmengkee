@@ -22,7 +22,7 @@ let o4=addOrder({ref:"MK1030-1004",outlet:"OKR",order_type:"pickup",customer_pho
 r=await call({action:"pay",ref:o4.ref,token:o4.token,oi:0,cart:{"__proto__|0|0":2}}); ok(r.status===400&&/菜品资料/.test(r.body.error),"假菜 id → 拒绝");
 r=await call({action:"pay",ref:o4.ref,token:o4.token,oi:0,cart:{"A001|0|0":0.5}}); ok(r.status===400,"数量 0.5 → 拒绝");
 // 4) 优惠码（新客 RM10，满 100）：A001 x3 = 105 + box 9 = 114 −10 → SST (105-10+9)*.06=6.24 → 110.24
-const code=process.env.VCODE||""; console.log("（优惠码原码不在仓库，跳过优惠码实测）");
+const code=process.env.VCODE||""; console.log("（优惠码的服务器端校验：见 t13.mjs，用测试码 TEST10）");
 // 5) 客制化 + 备注：A001|0|0|0.2|<hash>
 const nh=s=>{let h=5381;for(const c of s)h=((h*33)^c.codePointAt(0))>>>0;return"n"+h.toString(36);};
 const k5="A001|0|0|0.2|"+nh("鱼头要大"); let o5=addOrder({ref:"MK1030-1005",outlet:"OKR",order_type:"pickup",customer_phone:"0123",amount:40.28,message:"x"+tail});

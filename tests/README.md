@@ -9,6 +9,7 @@
 | `harness.mjs` | 模拟环境：内存订单表 + 网站 config + 模拟 Delyva 报价 + 模拟 HitPay；直接载入 `supabase/functions/web-hitpay/index.ts` |
 | `t1.mjs` | web-hitpay 31 项（金额对/改金额/错 token/没开分店/假菜 id/客制化备注/外送重新报价/check/webhook 真假签名/过期/不外泄 key…） |
 | `e2e.mjs` | 真网页（手机宽度）+ 真后台程序：自取+客制化+优惠码、外送+运费 → 跳 HitPay → 回来自动已收款，金额网页与后台要完全一致 |
+| `t13.mjs` | **优惠码服务器端校验（2026-11-29）**：有效码折扣、假码、过期码、没到最低消费、折扣封顶、金额被改、小写码（用 `cfg-vouch.js`：`HP_CFG=$PWD/cfg-vouch.js FAKE_AT=2026-10-30T12:30:00+08:00 node --experimental-strip-types --import ./fakedate.mjs t13.mjs`，期望 8 个 ✅） |
 | `t3.mjs` | **待付款订单**：继续付款换付款方式、旧付款单作废、客人取消、取消时其实已付款、逾期自动作废、逾期但已付款照收（用真 config.js；期望 16 个 ✅（逾期用 40 分钟前，10 分钟规则下也成立）、0 个 ❌；跑法同 t1 但不用 HP_CFG，`FAKE_AT=2026-10-30T12:30:00+08:00`） |
 | `t5.mjs` | **退款**：只有管理员能退、金额上限不能超退、HitPay 退款 API、HitPay 拒绝后改手动记录、failed 不占额度（期望 19 个 ✅，跑法同 t3） |
 | `t6.mjs` | **手机通知**：付款成功通知员工一次、金额对不上/客人付了款但订单被取消/叫骑手失败 → 提醒、web-push 当机不影响收款、`?health=1`（期望 17 个 ✅；跑法同 t3） |
