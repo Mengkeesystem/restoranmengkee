@@ -2,7 +2,7 @@ import fs from "node:fs"; import path from "node:path"; import { createRequire }
 const require=createRequire(import.meta.url); const {chromium}=require("playwright");
 process.env.HP_CFG=new URL("../../config.js",import.meta.url).pathname;
 const H=await import("./harness.mjs");
-const R="/home/user/restoranmengkee", CFG=fs.readFileSync(process.env.HP_CFG,"utf8");
+const R=new URL("../..",import.meta.url).pathname.replace(/\/$/,""), CFG=fs.readFileSync(process.env.HP_CFG,"utf8");
 const ok=(c,m)=>console.log((c?"✅ ":"❌ ")+m);
 const nh=s=>{let h=5381;for(const c of s)h=((h*33)^c.codePointAt(0))>>>0;return"n"+h.toString(36);};
 async function run(name, setup){
@@ -19,7 +19,7 @@ async function run(name, setup){
   await p.route("**/functions/v1/web-hitpay",async r=>{ if(r.request().method()==="OPTIONS") return r.fulfill({status:200,headers:{"access-control-allow-origin":"*","access-control-allow-headers":"*"}});
     const res=await H.call(r.request().postData()); r.fulfill({status:res.status,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:JSON.stringify(res.body)}); });
   await p.route("https://securecheckout.hit-pay.com/**",r=>r.fulfill({contentType:"text/html",body:"<h1>HitPay 模拟付款页</h1>"}));
-  await p.goto("https://restoranmengkee.com.my/?hptest=1"); await setup(p); await p.reload(); await p.waitForTimeout(700);
+  await p.goto("https://restoranmengkee.com.my/"); await setup(p); await p.reload(); await p.waitForTimeout(700);
   await p.click("#cartBtn"); await p.waitForTimeout(name.includes("外送")?9000:1200);
   const bill=await p.evaluate(()=>[...document.querySelectorAll(".tot")].map(x=>x.textContent.replace(/\s+/g," ").trim()).join(" | "));
   await p.fill("#od_name","测试客人"); await p.fill("#od_phone","0123456789");

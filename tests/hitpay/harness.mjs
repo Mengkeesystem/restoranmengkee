@@ -3,7 +3,7 @@ import fs from "node:fs"; import crypto from "node:crypto";
 export const ENV={SUPABASE_URL:"https://p.supabase.co",SUPABASE_SERVICE_ROLE_KEY:"srk-test",WEB_HITPAY_API_KEY:"hpkey",WEB_HITPAY_WEBHOOK_SALT:"whsalt",WEB_HITPAY_CURRENCY:"MYR"};
 export const DB={orders:[],seq:1,refunds:[],rseq:1}; export const HP={reqs:{},calls:[]}; export const DV={fee:9.5,calls:0,dispatch:[],ok:true};
 let handler; globalThis.Deno={env:{get:k=>ENV[k]},serve:h=>{handler=h;}};
-const CFG=fs.readFileSync(process.env.HP_CFG||"/home/user/restoranmengkee/config.js","utf8");
+const CFG=fs.readFileSync(process.env.HP_CFG||new URL("../../config.js",import.meta.url).pathname,"utf8");
 const J=(x,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{"content-type":"application/json"}});
 function q(u){ const url=new URL(u); const f={}; url.searchParams.forEach((v,k)=>{ if(k!=="select") f[k]=v; }); return f; }
 function match(o,f){ return Object.entries(f).every(([k,v])=>{ if(v==="is.null") return o[k]==null; const m=v.match(/^eq\.(.*)$/); return m?String(o[k])===decodeURIComponent(m[1]):true; }); }

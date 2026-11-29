@@ -17,7 +17,7 @@
 | `t9.mjs` | **做法加价**：金凤鱼各做法×份量的价钱，服务器要对得上（期望 9 个 ✅，跑法同 t3） |
 | `rnd.mjs` | 凑整公式（`node rnd.mjs`，期望 13 个 ✅） |
 | `t4.mjs` | **菜单开关 86（服务器拒绝售完的菜）+ 10 分钟逾期 + sweep 定时清理 + 继续付款时外送运费实时再报价**（期望 15 个 ✅，跑法同 t3；里面有一段等 15 秒，等服务器缓存过期） |
-| `race.mjs` `pm.mjs` `pm2.mjs` `noqs.mjs` `warm.mjs` `win.mjs` `t2.mjs` | 针对性小测试：webhook 与 check 同时确认的竞态、付款方式限定、暖机、截单时段、… |
+| `race.mjs` `pm.mjs` `pm2.mjs` `warm.mjs` `win.mjs` `t2.mjs` | 针对性小测试：webhook 与 check 同时确认的竞态、付款方式限定、暖机、截单时段、… |
 | `cfg-test.js` | 测试用的 config（沙箱币别 SGD 等），`HP_CFG` 环境变量指定 |
 | `fakedate.mjs` | 把时间固定（`FAKE_AT=2026-10-29T12:30:00+08:00`），测截单时间用 |
 
