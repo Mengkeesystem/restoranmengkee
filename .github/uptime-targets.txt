@@ -3,7 +3,7 @@
 官网首页|https://restoranmengkee.com.my/|Meng Kee
 官网设定档 config.js|https://restoranmengkee.com.my/config.js|window.SITE
 付款函数 web-hitpay|https://kmcdokwiyetlmsrdlgqw.supabase.co/functions/v1/web-hitpay?health=1|"mode":"live"
-骑手函数 web-delyva|https://kmcdokwiyetlmsrdlgqw.supabase.co/functions/v1/web-delyva?health=1|"ok":true
+骑手函数 web-delyva|https://kmcdokwiyetlmsrdlgqw.supabase.co/functions/v1/web-delyva?health=1|"testMode":false
 手机通知函数 web-push|https://kmcdokwiyetlmsrdlgqw.supabase.co/functions/v1/web-push?health=1|"ok":true
 # ---- 两个 ERP（2026-11-02）----
 明记 ERP 网页|https://mengkeesystem.github.io/ERP-testing-1.0/|多分店进销存系统
