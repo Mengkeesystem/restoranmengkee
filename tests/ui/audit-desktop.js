@@ -8,7 +8,7 @@ await p.goto('http://localhost:8765/');await p.waitForTimeout(1500);
 const r=await p.evaluate(()=>{const W=innerWidth;const over=[];document.querySelectorAll('body *').forEach(e=>{const r=e.getBoundingClientRect();if(r.width&&r.right>W+1&&getComputedStyle(e).position!=='fixed'){let a=e,hid=false;while(a&&a!==document.body){if(a!==e&&/(hidden|clip|auto|scroll)/.test(getComputedStyle(a).overflowX)){hid=true;break}a=a.parentElement}if(!hid)over.push(e.tagName+'.'+String(e.className).slice(0,25)+' r='+Math.round(r.right))}});
 const imgs=[...document.images].filter(i=>i.complete&&i.naturalWidth===0&&i.src).map(i=>i.src.slice(-40));
 return {sw:document.documentElement.scrollWidth,W,over:over.slice(0,6),broken:imgs}});
-console.log(w,JSON.stringify(r),errs);
+console.log(w,JSON.stringify(r),errs); if(errs.length||r.sw>r.W+1) process.exitCode=1;
 if(w===1280){
  await p.screenshot({path:'/tmp/d-top.png'});
  for(const id of ['about','promos','menu','booking','outlets','contact']){await p.evaluate(i=>document.getElementById(i).scrollIntoView(),id);await p.waitForTimeout(1800);await p.screenshot({path:`/tmp/d-${id}.png`})}
@@ -23,7 +23,7 @@ if(await p.locator('#opick.show').count()){await p.locator('#opick .opbtn').firs
  await p.locator('header .cartbtn').click();await p.waitForTimeout(700);await p.screenshot({path:'/tmp/d-cart.png'});
  await p.evaluate(()=>window.__site.otype('delivery'));await p.waitForTimeout(900);await p.screenshot({path:'/tmp/d-cartdel.png'});
  await p.locator('#od_agree').check();await p.locator('#od_send').click();await p.waitForTimeout(800);await p.screenshot({path:'/tmp/d-after.png'});
- console.log(errs);
+ console.log(errs); if(errs.length) process.exitCode=1;
 }
 await ctx.close()}
 await b.close()})()

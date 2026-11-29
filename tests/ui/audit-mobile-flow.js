@@ -20,4 +20,4 @@ await p.locator('#drawer').evaluate(d=>d.scrollTop=d.scrollHeight);await p.waitF
 await p.evaluate(()=>window.__site.otype('delivery'));await p.waitForTimeout(900);await ov('drawer-del','#drawer');await p.screenshot({path:'/tmp/b-del.png'});
 // my orders
 await p.locator('#drawer button:has-text("我的订单")').first().click().catch(()=>{});await p.waitForTimeout(600);await p.screenshot({path:'/tmp/b-myo.png'});await ov('myord','#myord');
-console.log(errs);await b.close()})()
+console.log(errs); if(errs.length) process.exitCode=1; await b.close()})()
