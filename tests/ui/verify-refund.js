@@ -49,15 +49,11 @@ for(const [mode,w] of [["admin",1280],["mgr",393]]){
   dismissNth=0;
   // 拍照上传
   const png=await p.evaluate(()=>{const c=document.createElement("canvas");c.width=640;c.height=480;const x=c.getContext("2d");x.fillStyle="#c33";x.fillRect(0,0,640,480);return c.toDataURL("image/png").split(",")[1];});
-  await p.evaluate(()=>{}); await card('MK1101-1111').locator('button[data-shot]').evaluate(el=>{ window.__noop=1; });
-  await p.setInputFiles('#shotIn',{name:'a.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')}); await p.waitForTimeout(1500);
-  // 上传是在选了档案（change 事件）才触发；需要先按过按钮设定 shotFor，所以补按一次再选
-  let up=await p.evaluate(()=>__log.filter(x=>x[0]==="upload"));
-  if(!up.length){ await card('MK1101-1111').locator('button[data-shot]').evaluate(el=>{ el.onclick&&0; }); }
+  // 上传是在选了档案（change 事件）才触发；要先按一下「拍照上传」按钮（设定 shotFor）再选档案
   await p.evaluate(()=>{ document.querySelector('.ord button[data-shot="11"]').dispatchEvent(new MouseEvent('click',{bubbles:true})); });
   await p.waitForTimeout(100);
   await p.setInputFiles('#shotIn',{name:'a.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')}); await p.waitForTimeout(1800);
-  up=await p.evaluate(()=>__log.filter(x=>x[0]==="upload"));
+  const up=await p.evaluate(()=>__log.filter(x=>x[0]==="upload"));
   ck(up.length===1&&/^11\/\d+_\w+\.jpg$/.test(up[0][1])&&up[0][3]==="image/jpeg"&&up[0][2]>500,'拍照上传 → Storage 路径「订单id/时间_随机.jpg」、JPEG、有内容（'+(up[0]?up[0][2]+' bytes':'没上传')+'）');
   ck(await p.evaluate(()=>__log.some(x=>x[0]==="web_order_proofs"&&x[1]==="insert")),'  ……并登记到 web_order_proofs');
   ck(await card('MK1101-1111').locator('.proof.ok').count()===1,'  ……上传后这张单变绿框「已拍照 1 张」');

@@ -9,5 +9,5 @@ await p.route(/googleapis|gstatic|fonts\./,r=>r.abort());
 await p.addInitScript(()=>{ localStorage.setItem('site_last_order',JSON.stringify({ref:'MK1031-7452',token:'11111111-2222-3333-4444-555555555555',amount:50,type:'delivery',oi:0,t0:Date.now()-60000,paidAt:Date.now()-30000,st:'paid',hp:true,eta:{all:[25,40],ride:[12,20]}})); });
 await p.goto('http://localhost:8765/');await p.waitForTimeout(800);
 await p.evaluate(()=>window.__site.trkOpen());await p.waitForTimeout(9500);
-await p.screenshot({path:`trk-${tag}-${n}.png`});console.log(n,errs);await p.close();}
+await p.screenshot({path:`trk-${tag}-${n}.png`});console.log(n,errs); if(errs.length) process.exitCode=1; await p.close();}
 await b.close();})();

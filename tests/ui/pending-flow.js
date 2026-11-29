@@ -35,5 +35,5 @@ await p.locator('#cartBtn').click();await p.waitForTimeout(600);
 await p.locator('.pendcard .btn.alt').click();await p.waitForTimeout(900);
 console.log(n,'after cancel: pendcard',await p.locator('.pendcard').count(),'cancel call',JSON.stringify(calls.filter(c=>c.action==='cancel')[0]),'fab',await p.locator('#fab.show').count());
 await p.screenshot({path:`/tmp/pend-${n}-3.png`});
-console.log(n,errs);await ctx.close();}
+console.log(n,errs); if(errs.length) process.exitCode=1; await ctx.close();}
 await b.close();})();
