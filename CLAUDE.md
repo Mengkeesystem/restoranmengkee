@@ -32,19 +32,20 @@
 ### 现在线上有什么（都已实测）
 网上点餐（自取+外送）→ 服务器重算金额 → **HitPay** 付款（只显示 DuitNow/电子钱包/FPX/卡，DuitNow 优先；手续费店家吸收）→ webhook/查单确认 → 外送单**自动叫 Delyva 骑手** → 客人看订单进度（6 步，含预计送达）/「我的订单」/下载收据 → 员工后台（待确认/已收款/已完成/已拒绝、客人备注、付款方式/运费/手续费、每月总结+CSV、店员管理，分店经理只看自己分店）。另有：订位（转 WhatsApp，周末/公共假期不收）、多分店选择、Google 地图选送餐位置 + Google 路线路程 + Delyva 实时运费、打包盒/客制化备注、优惠码（哈希）、SST（Scott Garden 不收）、截单时段（服务器也挡）、版本/PWA、全站现代风格（手机/电脑已完整复查）。 **2026-11-01 新增（程序已上线，后端待业主部署/跑 SQL，见下）**：点餐方式（自取/外送）选择视窗 + 购物车置顶大按钮、合计凑整（尾数 ≥7 进位到 0.10）、后台出餐拍照证明（没拍照不能按完成）、后台退款（只有管理员；HitPay 自动退或手动登记）、订位按分店发到各自 WhatsApp。
 
-### 后端部件和状态（最后确认时间：2026-10-31）
-- **Supabase 项目** `kmcdokwiyetlmsrdlgqw`（明记 ERP 的，Pro 方案）。业主**已跑**：`schema.sql`、`delivery.sql`、`hitpay.sql`、`outlet-phones.sql`；`menu86.sql`（菜单开关，业主 10-31 说「部署好了」，未逐项确认是否含这个）；`outlet-phones.sql`（3 间外送分店电话，已核对）；**可选未跑**：`cron-sweep.sql`；**待跑（2026-11-01 新）**：`verify-refund.sql`（出餐拍照 + 退款记录；业主有没有跑还没确认）；**待跑（2026-11-02 新，业主有没有跑还没确认）**：`push.sql`（手机通知订阅表）、`lock-paid.sql`（数据库锁住「已收款」，只准 HitPay 通知设定）、`my-orders-privacy.sql`（「我的订单」按电话查只回传状态）。`staff.sql`（店员角色/分店经理只看自己分店）— **业主 2026-10-31 截图确认已跑**（「👥 店员」页能打开，业主自己是管理员·全部分店）。**目前还没加任何分店经理/店员**（业主说还没加；要加时：对方先有 Supabase 登录账号，再到后台「👥 店员」页填邮箱、选「分店经理」、勾分店、保存）。
-- **Edge Functions**（都要**关 Verify JWT**）：`web-hitpay`（仓库 **2026-11-02b**，⏳ 待重新部署；线上是 11-02a）、`web-delyva`（**业主 2026-11-02 确认已部署 2026-11-02a**）、**`web-push`（新，2026-11-02；有没有部署/设 Secrets `WEB_VAPID_PUBLIC` / `WEB_VAPID_PRIVATE` 业主还没确认，看 `…/functions/v1/web-push?health=1`）**。可从员工后台页头看当前部署的版本是否对得上。监控网址：三个函数网址后面加 `?health=1`（见 2026-11-02 那条）。
-- **Secrets（只写名字，值在 Supabase，绝不进仓库）**：`WEB_HITPAY_API_KEY` `WEB_HITPAY_WEBHOOK_SALT`（共用=OKR 的 HitPay 账号；分店自己的加 `_<序号>`）、`WEB_HITPAY_BASE`/`WEB_HITPAY_CURRENCY`（测试才设，正式 = 不设）、`WEB_SITE_URL`、`WEB_DELYVA_API_KEY` `WEB_DELYVA_CUSTOMER_ID` `WEB_DELYVA_COMPANY_CODE`（现在是 **trydx 测试账号**）`WEB_DELYVA_API_SECRET`（**还没有**）`WEB_DELYVA_SENDER_PHONE`，可选 `WEB_DELYVA_SORT/ONLY/EXCLUDE/MAXFEE/SERVICE`。
-- **Google Cloud**：一把 API key 填在 `config.js`（限制网址 + 4 个 API：Maps JavaScript / Places New / Geocoding / Routes）。
-- **HitPay**：马来西亚商家账号已通过，目前只有 OKR 一个正式账号。
+### 后端部件和状态（最后确认时间：2026-11-29，业主贴 health 结果 + 真订单实测）
+- **✅ 2026-11-29 已全部切正式并实测**：HitPay 正式账号（health：`mode live`、`MYR`；webhook `…/web-hitpay?a=d` 已登记；RM2.60 自取真订单付款→自动已收款→后台响铃→手机通知→后台退款，业主确认都 OK）；Delyva 正式账号（Company code `my`，Key/Secret/Customer ID 都换了；报价正常选 GrabExpress Instant - Bike；「设定 Delyva 通知」按过成功；业主已用真外送单测过，确认 OK）。
+- **Supabase 项目** `kmcdokwiyetlmsrdlgqw`（明记 ERP 的，Pro 方案）。业主**已跑**全部 SQL：schema、delivery、hitpay、outlet-phones、menu86、cron-sweep、verify-refund、push、lock-paid、my-orders-privacy、staff、audit-log（2026-11-29 给了检查 SQL，业主说已处理）、**proof-waive（2026-11-29，没拍照也能完成）**。目前只有业主一个管理员账号，**还没加任何分店经理/店员**（要加：对方先有 Supabase 登录账号，再到后台「👥 店员」页填邮箱、选「分店经理」、勾分店）。
+- **Edge Functions**（都要**关 Verify JWT**）：`web-hitpay` **2026-11-29a**、`web-delyva` **2026-11-28a**、`web-push` **2026-11-23a**——线上版本都已用 `?health=1` 核对过（业主贴的截图）。改了函数就要业主重新部署；GitHub 监控每 2 小时检查三个 health（`web-hitpay` 要 `"mode":"live"`、`web-delyva` 要 `"testMode":false`），出问题会开 Issue @业主。
+- **Secrets（只写名字，值在 Supabase，绝不进仓库）**：`WEB_HITPAY_API_KEY` `WEB_HITPAY_WEBHOOK_SALT`（共用=OKR 的 HitPay 账号；分店自己的加 `_<序号>`）、**没有** `WEB_HITPAY_BASE`/`WEB_HITPAY_CURRENCY`（有就是测试）、`WEB_SITE_URL`、`WEB_DELYVA_API_KEY` `WEB_DELYVA_CUSTOMER_ID` `WEB_DELYVA_COMPANY_CODE`(=`my`) `WEB_DELYVA_API_SECRET` `WEB_DELYVA_SENDER_PHONE`，可选 `WEB_DELYVA_SORT/ONLY/EXCLUDE/PREFER/MAXFEE/SERVICE`，`WEB_VAPID_PUBLIC/PRIVATE`。
+- **Google Cloud**：一把 API key 填在 `config.js`（限制网址 + 4 个 API：Maps JavaScript / Places New / Geocoding / Routes）；业主 2026-11-28 确认限制和每日上限都设好了。
+- **HitPay**：马来西亚商家账号，目前只有 OKR 一个正式账号；其他 10 间分店 `hitpay:false`（网上点餐暂停），**现在只开 OKR 自取 + 外送**。
 
 ### 业主「上线前清单」状态（2026-10-31 业主给的 8 项）
 | # | 事项 | 状态 |
 |---|---|---|
-| 1 | Delyva 换正式账号 + API Secret | ⏳ 业主说「过后先」。要拿到正式 key/Customer ID/company code 覆盖 Secrets、补 **API Secret**（没有的话送达不会自动完成，正式账号会拒收 webhook）、再按一次「设定 Delyva 通知」 |
-| 2 | Scott Garden、PJ 开自己的 HitPay | ⏳ 过后。开好后加 `WEB_HITPAY_API_KEY_1/_2` + 各自 webhook（`?a=1`/`?a=2`）；并把那间分店的 `legalName` 加进 config、改 policy.html/页脚显示（见「公司名/SSM」那条） |
-| 3 | 换掉示例优惠活动（4 个是示例） | ⏳ 过后，等业主给真实活动（改 `config.js` 的 `promos`，可写 `icon: "clock/tag/gift/calendar"`） |
+| 1 | Delyva 换正式账号 + API Secret | ✅ 2026-11-29 已换、已按「设定 Delyva 通知」、真外送单测过 |
+| 2 | Scott Garden、PJ 开自己的 HitPay | ⏳ 过后（现在这两间网上点餐是关着的）。开好后加 `WEB_HITPAY_API_KEY_1/_2` + 各自 webhook（`?a=1`/`?a=2`）；并把那间分店的 `legalName` 加进 config、改 policy.html/页脚显示（见「公司名/SSM」那条） |
+| 3 | 换掉示例优惠活动（4 个是示例） | ✅ 2026-11-23 换成真实的两个 |
 | 4 | 公司正式名称和 SSM 号 | ✅ 已填 |
 | 5 | 更新隐私说明 | ✅ 已改成现在的做法 |
 | 6 | 3 间外送分店电话 | ✅ 11 间电话已进 config、3 间 SQL 已跑 |
