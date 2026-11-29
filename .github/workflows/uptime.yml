@@ -2,14 +2,14 @@ name: 网站监控（每 2 小时）
 
 # 每 2 小时检查官网和三个后台函数（付款 / 骑手 / 手机通知）是否正常。
 # 出问题 → 开 Issue 并 @ 老板（电邮 + GitHub 手机 App 通知）；恢复 → 自动关掉。详见 .github/scripts/uptime-alert.sh
-# 要加/减检查项：改 .github/uptime-targets.txt。⚠️ GitHub 的定时任务偶尔会延迟几分钟；仓库连续 60 天没任何动静会被 GitHub 暂停。
+# 要加/减检查项：改 .github/uptime-targets.txt。⚠️ GitHub 的定时任务偶尔会延迟几分钟；公开仓库连续 60 天没有提交会被 GitHub 暂停定时任务——下面最后一步会在 50 天没提交时自动补一个空提交。
 on:
   schedule:
     - cron: "17 */2 * * *"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # 只用来在「50 天没有任何提交」时补一个空提交，防止 GitHub 因 60 天没动静而暂停定时任务
   issues: write
 
 concurrency:
@@ -33,3 +33,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/uptime-alert.sh "${{ steps.chk.outcome }}"
+      - name: 防止 60 天没动静被暂停（50 天没有提交就补一个空提交）
+        if: always()
+        run: |
+          last=$(git log -1 --format=%ct); now=$(date +%s)
+          if [ $((now - last)) -gt $((50 * 86400)) ]; then
+            git config user.name "uptime-bot"; git config user.email "uptime-bot@users.noreply.github.com"
+            git commit --allow-empty -m "监控：50 天没有提交，补一个空提交，免得 GitHub 暂停定时任务" && git push || echo "补提交失败（可能分支受保护），请手动提交一次"
+          fi
