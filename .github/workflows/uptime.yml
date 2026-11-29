@@ -25,6 +25,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - name: config.json 要跟 config.js 一致（不一致 = 忘了重新产生，服务器会用旧价钱算）
+        run: node tools/gen-config-json.mjs --check
       - name: 检查官网和后台函数
         id: chk
         continue-on-error: true

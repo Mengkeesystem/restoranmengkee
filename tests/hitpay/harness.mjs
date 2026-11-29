@@ -9,7 +9,7 @@ function q(u){ const url=new URL(u); const f={}; url.searchParams.forEach((v,k)=
 function match(o,f){ return Object.entries(f).every(([k,v])=>{ if(v==="is.null") return o[k]==null; const m=v.match(/^eq\.(.*)$/); return m?String(o[k])===decodeURIComponent(m[1]):true; }); }
 const realFetch=globalThis.fetch;
 export const mockFetch=async(u,init={})=>{ u=String(u); const m=(init.method||"GET").toUpperCase();
-  if(u.startsWith("https://restoranmengkee.com.my/config.js")) return new Response(CFG,{status:200});
+  if(u.startsWith("https://restoranmengkee.com.my/config.json")) {const w={};new Function("window",CFG)(w);return new Response(JSON.stringify(w.SITE),{status:200});}
   if(u.includes("/rest/v1/web_menu_86")){ const f=q(u); DB.m86=DB.m86||[]; return J(DB.m86.filter(o=>match(o,f)).map(o=>({item:o.item}))); }   // 菜单开关 86
   if(u.includes("/rest/v1/web_orders")){ const f=q(u);
     if(m==="GET") return J(DB.orders.filter(o=>match(o,f)));

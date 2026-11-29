@@ -29,7 +29,7 @@
 //   分店自己的账号：…/web-hitpay?a=<分店序号>（例如 ?a=0）
 // =====================================================================
 
-const VERSION = "2026-11-29a";
+const VERSION = "2026-11-29b";
 const env = (k: string, d = "") => (Deno.env.get(k) ?? d).trim();
 const SB_URL = env("SUPABASE_URL");
 const SRK = env("SUPABASE_SERVICE_ROLE_KEY");
@@ -104,13 +104,13 @@ const patch = (id: number, p: Record<string, unknown>, extra = "") => db(`web_or
 let siteCache: { at: number; S: any } | null = null;
 async function site() {
   if (siteCache && Date.now() - siteCache.at < 2 * 60000) return siteCache.S;
-  const r = await fetch(`${SITE_URL}/config.js?t=${Math.floor(Date.now() / 60000)}`);
-  if (!r.ok) throw new Error(`读不到网站设定 config.js（${r.status}）`);
-  const w: any = {};
-  new Function("window", await r.text())(w);   // 自己网站的 config.js（只有 window.SITE = {...}）
-  if (!w.SITE || !Array.isArray(w.SITE.menu)) throw new Error("网站设定 config.js 格式不对");
-  siteCache = { at: Date.now(), S: w.SITE };
-  return w.SITE;
+  // 读 config.json（由 config.js 自动产生的纯 JSON，只做 JSON.parse，不执行任何程序——2026-11-29b）
+  const r = await fetch(`${SITE_URL}/config.json?t=${Math.floor(Date.now() / 60000)}`);
+  if (!r.ok) throw new Error(`读不到网站设定 config.json（${r.status}）`);
+  const S: any = JSON.parse(await r.text());
+  if (!S || !Array.isArray(S.menu)) throw new Error("网站设定 config.json 格式不对");
+  siteCache = { at: Date.now(), S };
+  return S;
 }
 
 // ---------- 价钱计算（照 index.html 的同一套规则；改网页的算法要一起改这里） ----------
