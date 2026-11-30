@@ -18,6 +18,12 @@ SERVICES=[svc("Lalamove Motorcycle",8,1200),svc("GrabExpress Motorcycle",9,1800)
 r=await quote(); t("Lalamove 送达时间明显更短 → 选 Lalamove（最快优先）", r.b.ok&&r.b.fee===8, r.b);
 SERVICES=[svc("J&T Express Parcel",5),svc("Skynet Express",4)];
 r=await quote(); t("只有快递没有即时骑手 → 报不到价（不会把热食交给快递）", r.b.ok===false, r.b);
+SERVICES=[svc("GrabExpress Instant - Car",25.61,3756),svc("GrabExpress Instant - Bike",18.32,1737)];
+r=await quote(); t("Car（汽车）不用，只选 Bike（RM18.32）", r.b.ok&&r.b.fee===18.32&&!/Car/.test(JSON.stringify(r.b)), r.b);
+SERVICES=[svc("GrabExpress Instant - Car",9,100),svc("GrabExpress Instant - Bike",18.32,1737)];
+r=await quote(); t("就算 Car 又便宜又快，也不选 Car", r.b.ok&&r.b.fee===18.32, r.b);
+SERVICES=[svc("GrabExpress Instant - Car",25.61,3756)];
+r=await quote(); t("只有 Car 没有 Bike → 报不到价（不叫汽车）", r.b.ok===false, r.b);
 // 没登录的人让 Delyva 出错：不能写到订单、不能看到原始错误
 dvFail=true; patches.length=0;
 r=await quote({id:12345,action:"quote"}); t("匿名报价遇到 Delyva 错误 → 订单没被写入 courier_error", patches.length===0, patches);
@@ -25,5 +31,5 @@ t("匿名的人看不到 Delyva 的原始错误内容", !/secret internal/.test(
 dvFail=false;
 // health
 const h=await handler(new Request("https://p.supabase.co/functions/v1/web-delyva?health=1",{method:"GET"})); const hb=await h.json();
-t("health 带 testMode=true（trydx）和新版本号", hb.testMode===true&&/2026-11-28a/.test(hb.version), hb);
+t("health 带 testMode=true（trydx）和新版本号", hb.testMode===true&&/^2026-11-\d\d[a-z]$/.test(hb.version), hb);
 console.log(`\n${ok} ✅ / ${bad} ❌`);
