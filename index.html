@@ -2471,7 +2471,7 @@ async function myRcpt(ref){
   const d=parseDetail(o.detail); if(!d.items.length) return;
   const W=576, P=28, mono='"Courier New",Courier,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",monospace';
   const cv=document.createElement("canvas"), x=cv.getContext("2d");
-  const F=(sz,w)=>`${w||400} ${sz}px ${mono}`;
+  const F=(sz,w)=>`${w===400?700:(w||700)} ${sz}px ${mono}`;   /* 全部加粗（业主：太细看不清）*/
   const wrap=(txt,font,maxW)=>{ x.font=font; const out=[]; let cur=""; for(const ch of Array.from(String(txt))){ if(x.measureText(cur+ch).width>maxW&&cur){ out.push(cur); cur=ch.trim()?ch:""; } else cur+=ch; } if(cur) out.push(cur); return out.length?out:[""]; };
   const when=new Date(o.at);
   const dt=isNaN(when)?"":(()=>{ const f=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kuala_Lumpur",year:"2-digit",month:"2-digit",day:"2-digit",hour:"numeric",minute:"2-digit",hour12:true}).formatToParts(when).reduce((a,q)=>(a[q.type]=q.value,a),{}); return `${f.day}-${f.month}-${f.year} ${String(f.hour).padStart(2,"0")}:${f.minute} ${String(f.dayPeriod||"").toUpperCase()}`; })();
@@ -2493,22 +2493,22 @@ async function myRcpt(ref){
   const row=(l,r,font,h,col)=>add((yy)=>{ x.font=font; x.fillStyle=col||"#111"; x.textAlign="left"; x.fillText(l,P,yy+h-8); x.textAlign="right"; x.fillText(r,W-P,yy+h-8); },h);
   const dash=()=>add((yy)=>{ x.save(); x.strokeStyle="#111"; x.lineWidth=1.5; x.setLineDash([3,3]); x.beginPath(); x.moveTo(P,yy+8); x.lineTo(W-P,yy+8); x.stroke(); x.restore(); },16);
   const solid=()=>add((yy)=>{ x.save(); x.strokeStyle="#111"; x.lineWidth=2; x.beginPath(); x.moveTo(P,yy+8); x.lineTo(W-P,yy+8); x.stroke(); x.restore(); },16);
-  ctr(S.name||"",F(34,700),46);
+  ctr(S.name||"",F(34,800),46);
   if(legal) ctr(legal.toUpperCase(),F(17),26);
   if(brand) ctr(brand.toUpperCase()+" ,",F(17),26);
   if(oo&&oo.address) ctr(String(oo.address).toUpperCase(),F(17),25);
   if(oo&&oo.phone) ctr(oo.phone,F(17),28);
   if(sstNo) ctr("SST NO : "+sstNo,F(17),30);
-  y+=6; ctr("Sales Invoice",F(26,700),42); y+=4;
+  y+=6; ctr("Sales Invoice",F(26,800),42); y+=4;
   row("DATE&TIME : "+dt,"",F(17),26);
   row("ORDER# : "+o.ref,o.type==="delivery"?"DELIVERY":"PICKUP",F(17),26);
-  row("OUTLET : "+String(o.outlet||"").toUpperCase(),"",F(15),24,"#333");
+  row("OUTLET : "+String(o.outlet||"").toUpperCase(),"",F(15),24,"#111");
   row("STAFF : ONLINE","",F(17),26);
   y+=4; solid();
-  row("DESC","QTY      AMT(RM)",F(16,700),24); solid();
+  row("DESC","QTY      AMT(RM)",F(16,800),24); solid();
   d.items.forEach(it=>{ const q=qtyOf(it), pp=parts(it), left=(pp.code?`[${pp.code}] `:"")+pp.n, ls=wrap(left,F(18),W-2*P-190);
     ls.forEach((l,i)=>add((yy)=>{ x.font=F(18); x.fillStyle="#111"; x.textAlign="left"; x.fillText(l,P,yy+20); if(i===0){ x.textAlign="right"; x.fillText(String(q),W-P-120,yy+20); x.fillText(two(num(it.amt)),W-P,yy+20); } },28));
-    if(pp.opt) wrap("  * "+pp.opt,F(15),W-2*P).forEach(l=>add((yy)=>{ x.font=F(15); x.fillStyle="#444"; x.textAlign="left"; x.fillText(l,P,yy+17); },23)); });
+    if(pp.opt) wrap("  * "+pp.opt,F(15),W-2*P).forEach(l=>add((yy)=>{ x.font=F(15); x.fillStyle="#111"; x.textAlign="left"; x.fillText(l,P,yy+17); },23)); });
   solid();
   const sub=rSub?num(rSub.val):d.items.reduce((a,it)=>a+num(it.amt),0);
   add((yy)=>{ x.font=F(18); x.fillStyle="#111"; x.textAlign="left"; x.fillText("ITEM QTY & AMT",P,yy+20); x.textAlign="right"; x.fillText(String(totalQty),W-P-120,yy+20); x.fillText(two(sub),W-P,yy+20); },28);
@@ -2528,7 +2528,7 @@ async function myRcpt(ref){
   add((yy)=>{ x.font=F(22,800); x.fillStyle="#0E7A3A"; x.textAlign="center"; x.fillText("*** PAID ***",W/2,yy+26); },40);
   dash();
   ctr("*** THANK YOU & PLEASE COME AGAIN ***",F(16),26);
-  ctr(t("rcNote"),F(13),22,"#666");
+  ctr(t("rcNote"),F(13),22,"#111");
   const H=y+P, sc=2; cv.width=W*sc; cv.height=H*sc; x.scale(sc,sc);
   x.fillStyle="#fff"; x.fillRect(0,0,W,H); x.fillStyle="#111"; x.textBaseline="alphabetic";
   ops.forEach(([fn,yy])=>{ x.save(); fn(yy); x.restore(); });
