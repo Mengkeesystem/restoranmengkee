@@ -24,6 +24,10 @@ SERVICES=[svc("GrabExpress Instant - Car",9,100),svc("GrabExpress Instant - Bike
 r=await quote(); t("就算 Car 又便宜又快，也不选 Car", r.b.ok&&r.b.fee===18.32, r.b);
 SERVICES=[svc("GrabExpress Instant - Car",25.61,3756)];
 r=await quote(); t("只有 Car 没有 Bike → 报不到价（不叫汽车）", r.b.ok===false, r.b);
+SERVICES=[svc("Pandago",12,1500),svc("GrabExpress Instant - Bike",18.32,1737)];
+r=await quote(); t("Pandago（foodpanda 骑手）算即时骑手，更快更便宜 → 选 Pandago（RM12）", r.b.ok&&r.b.fee===12, r.b);
+SERVICES=[svc("Pandago",12),svc("GrabExpress Instant - Bike",18.32)];
+r=await quote(); t("都不知道送达时间 → 照旧优先 GrabExpress（RM18.32）", r.b.ok&&r.b.fee===18.32, r.b);
 // 没登录的人让 Delyva 出错：不能写到订单、不能看到原始错误
 dvFail=true; patches.length=0;
 r=await quote({id:12345,action:"quote"}); t("匿名报价遇到 Delyva 错误 → 订单没被写入 courier_error", patches.length===0, patches);

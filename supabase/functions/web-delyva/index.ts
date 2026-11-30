@@ -13,7 +13,7 @@
 //   WEB_DELYVA_SENDER_PHONE  分店还没填电话时，给骑手联络的电话
 //   WEB_DELYVA_ITEM_TYPE     默认 FOOD
 //   WEB_DELYVA_SERVICE       想固定用哪个骑手服务（服务代码或名字的一部分，例如 grab）；不填 = 照 WEB_DELYVA_SORT
-//   WEB_DELYVA_ONLY          只用名字/代码含这些字的服务（| 分隔，不分大小写），默认只要即时骑手：instant|grab|lalamove|borzo|motor|bike|rider|on-demand|ondemand|express
+//   WEB_DELYVA_ONLY          只用名字/代码含这些字的服务（| 分隔，不分大小写），默认只要即时骑手：instant|grab|lalamove|borzo|pandago|foodpanda|motor|bike|rider|on-demand|ondemand|express
 //   WEB_DELYVA_EXCLUDE       排除这些（默认 same-day|… mpv；另外程序里固定不用名字含单词 car 的服务（汽车，只用摩托 Bike，2026-11-30 业主）|sameday|next-day|nextday|ndd|international|dhl|ecommerce|e-commerce|cargo|lorry|truck|van|4x4|economy|pickup point|drop）
 //   WEB_DELYVA_SORT          fastest（默认）= 按 Delyva 报价的 duration（送达时间）最短；没有 duration（-1）的排后面，同样就照 Delyva 的顺序；cheapest = 最便宜
 //   WEB_DELYVA_MAXFEE        运费超过这个数（RM）的服务不选（防 Delyva 偶尔回不合理的价钱），默认 100
@@ -28,7 +28,7 @@
 // API 格式照 Delyva 官方 WooCommerce 插件（github.com/delyva/wp-delyvax）。
 // =====================================================================
 
-const VERSION = "2026-11-30a";   // 改程序就改这个，员工后台会显示，方便确认部署的是哪一版
+const VERSION = "2026-11-30b";   // 改程序就改这个，员工后台会显示，方便确认部署的是哪一版
 const env = (k: string, d = "") => (Deno.env.get(k) ?? d).trim();
 const SB_URL = env("SUPABASE_URL");
 const SRK = env("SUPABASE_SERVICE_ROLE_KEY");
@@ -44,7 +44,7 @@ const PREF_SERVICE = env("WEB_DELYVA_SERVICE").toLowerCase();
 const SORT = env("WEB_DELYVA_SORT", "fastest").toLowerCase();
 const MAXFEE = Number(env("WEB_DELYVA_MAXFEE", "100")) || 100;
 const words = (v: string) => v.toLowerCase().split("|").map((x) => x.trim()).filter(Boolean);
-const ONLY = words(env("WEB_DELYVA_ONLY", "instant|grab|lalamove|borzo|motor|bike|rider|on-demand|ondemand"));
+const ONLY = words(env("WEB_DELYVA_ONLY", "instant|grab|lalamove|borzo|pandago|foodpanda|motor|bike|rider|on-demand|ondemand"));
 const EXCLUDE = words(env("WEB_DELYVA_EXCLUDE", "same-day|sameday|next-day|nextday|ndd|international|dhl|ecommerce|e-commerce|cargo|lorry|truck|van|4x4|economy|pickup point|drop|mpv|j&t|jnt|skynet|gdex|citylink|city-link|poslaju|pos laju|ninja|flash|kerry|best express|aramex"));
 // 同样快（或都不知道送达时间）时，优先选这些（2026-11-28 业主：首选最快的，例如 GrabExpress）：按顺序，名字含这个词的排前面
 const PREFER = words(env("WEB_DELYVA_PREFER", "grab|lalamove"));
