@@ -597,6 +597,7 @@ table.hrs tr.today td{font-weight:800;color:var(--p)}
 .custbox{max-width:460px;max-height:90vh;overflow:auto}
 .custh{font-weight:700;font-size:14px;margin-bottom:6px}
 .cchips{display:flex;flex-wrap:wrap;gap:8px}
+.cgrp{margin-top:10px}.cgh{font-size:12.5px;font-weight:700;color:var(--muted,#7a6a60);letter-spacing:.5px;margin:0 0 6px}
 .cchips button{border:1px solid var(--line);background:#fff;border-radius:var(--r);padding:8px 12px;font:inherit;font-size:14px;cursor:pointer;touch-action:manipulation}
 .cchips button.on{background:var(--p);border-color:var(--p);color:#fff;font-weight:700}
 #custNote{width:100%;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:var(--r)}
@@ -1227,7 +1228,7 @@ function renderCust(){
     <div class="note" style="margin-top:-6px">${money(up)}${isDel()&&hasDelMarkup()?` · ${esc(t("delPriceTag"))}`:""}${it.unit?" / "+esc(lang==="en"&&it.unitEn?it.unitEn:it.unit):""}</div>
     ${c.pick&&it.prices&&it.prices.length>1?`<div><div class="custh">${esc(t("custSize"))}</div><div class="cchips">${it.prices.map((pr,i)=>`<button type="button" class="${i===c.si?"on":""}" aria-pressed="${i===c.si}" onclick="__site.cust('si',${i})">${esc(sizeNames(it)[i]||"")} · ${money(unitPrice(it,i,c.oi))}</button>`).join("")}</div></div>`:""}
     ${c.pick&&it.options&&it.options.length>1?`<div><div class="custh">${esc(t("prep"))}</div><div class="cchips">${it.options.map((o,i)=>`<button type="button" class="${i===c.oi?"on":""}" aria-pressed="${i===c.oi}" onclick="__site.cust('oi',${i})">${esc(optName(it,i))}</button>`).join("")}</div></div>`:""}
-    ${os.length?`<div><div class="custh">${esc(t("custOpts"))}</div><div class="cchips">${os.map((o,i)=>`<button type="button" class="${c.mods.has(i)?"on":""}" aria-pressed="${c.mods.has(i)}" onclick="__site.cust('mod',${i})">${c.mods.has(i)?"✓ ":""}${esc(lang==="en"?(o.en||o.zh):o.zh)}</button>`).join("")}</div></div>
+    ${os.length?`<div><div class="custh">${esc(t("custOpts"))}</div>${[["add","＋ 加 / 特别要求","＋ Add / Special requests"],["less","－ 减少","－ Less"],["no","✕ 不要","✕ No"]].map(([gk,zt,et])=>{ const row=os.map((o,i)=>[o,i]).filter(([o])=>(o.g||"add")===gk); return row.length?`<div class="cgrp"><div class="cgh">${esc(lang==="en"?et:zt)}</div><div class="cchips">${row.map(([o,i])=>`<button type="button" class="${c.mods.has(i)?"on":""}" aria-pressed="${c.mods.has(i)}" onclick="__site.cust('mod',${i})">${c.mods.has(i)?"✓ ":""}${esc(lang==="en"?(o.en||o.zh):o.zh)}</button>`).join("")}</div></div>`:""; }).join("")}</div>
     <div><div class="custh">${esc(t("custOther"))}</div><input id="custNote" maxlength="${+CUST().noteMax||30}" placeholder="${esc(t("custOtherPh"))}" value="${esc(c.note)}"></div>`:""}
     ${box?`<div class="custbx">🥡 ${esc(L(PK(),"label"))} <b>+${money(box)}</b> / ${esc(t("custPer"))}</div>`:""}
     <div class="custft"><span class="qty"><button type="button" class="minus" onclick="__site.cust('q',-1)" ${c.q<=min?"disabled":""}>−</button><b>${c.q}</b><button type="button" onclick="__site.cust('q',1)">+</button></span>
@@ -2465,39 +2466,71 @@ function detHTML(o){
 }
 /* 收据：在客人自己的浏览器用 canvas 画成 PNG 下载（不经服务器） */
 async function myRcpt(ref){
+  /* 收据照 POS 收银机的 Sales Invoice 格式（2026-11-30 业主给的实体收据）：店名/公司/地址/电话/SST NO → 单号日期 → 菜品 → 小计/折扣/SST/运费/凑整/合计 → 付款。在客人自己的浏览器用 canvas 画成 PNG（不经服务器） */
   const o=myo&&(myo.list||[]).find(x=>x&&x.ref===ref); if(!o||o.status!=="paid"||!myHist().some(h=>h.ref===ref)) return;
   const d=parseDetail(o.detail); if(!d.items.length) return;
-  const W=720, P=40, sans='-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Roboto,sans-serif';
+  const W=576, P=28, mono='"Courier New",Courier,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",monospace';
   const cv=document.createElement("canvas"), x=cv.getContext("2d");
+  const F=(sz,w)=>`${w||400} ${sz}px ${mono}`;
   const wrap=(txt,font,maxW)=>{ x.font=font; const out=[]; let cur=""; for(const ch of Array.from(String(txt))){ if(x.measureText(cur+ch).width>maxW&&cur){ out.push(cur); cur=ch.trim()?ch:""; } else cur+=ch; } if(cur) out.push(cur); return out.length?out:[""]; };
-  const F=(sz,w)=>`${w||400} ${sz}px ${sans}`;
-  const when=new Date(o.at), dt=isNaN(when)?"":when.toLocaleString(lang==="en"?"en-MY":"zh-CN",{timeZone:"Asia/Kuala_Lumpur",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});
+  const when=new Date(o.at);
+  const dt=isNaN(when)?"":(()=>{ const f=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kuala_Lumpur",year:"2-digit",month:"2-digit",day:"2-digit",hour:"numeric",minute:"2-digit",hour12:true}).formatToParts(when).reduce((a,q)=>(a[q.type]=q.value,a),{}); return `${f.day}-${f.month}-${f.year} ${String(f.hour).padStart(2,"0")}:${f.minute} ${String(f.dayPeriod||"").toUpperCase()}`; })();
   const oo=outlets().find(z=>z.name===o.outlet), legal=(oo&&oo.legalName)||(S.policies&&S.policies.legalName)||"";
-  const ops=[];   /* 先排版算高度，再画 */
-  let y=P;
-  const add=(fn,h)=>{ ops.push([fn,y]); y+=h; };
-  let logo=null; try{ logo=await new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=rej; im.src="images/logo.png"; }); }catch(e){}
-  if(logo) add((yy)=>x.drawImage(logo,(W-96)/2,yy,96,96),110);
-  add((yy)=>{ x.font=F(30,800); x.textAlign="center"; x.fillText(S.name||"",W/2,yy+30); },42);
-  if(S.nameEn) add((yy)=>{ x.textAlign="center"; x.font=F(18,600); x.fillStyle="#555"; x.fillText(S.nameEn,W/2,yy+18); x.fillStyle="#111"; },28);
-  if(legal) add((yy)=>{ x.textAlign="center"; x.font=F(15); x.fillStyle="#555"; x.fillText(legal,W/2,yy+16); x.fillStyle="#111"; },24);
-  if(oo&&oo.address) wrap(oo.address,F(15),W-2*P).forEach(l=>add((yy)=>{ x.font=F(15); x.fillStyle="#555"; x.textAlign="center"; x.fillText(l,W/2,yy+16); x.fillStyle="#111"; },22));
-  y+=10;
-  add((yy)=>{ x.font=F(24,800); x.textAlign="center"; x.fillText(t("rcTitle"),W/2,yy+26); },44);
-  const kv=[[t("rcRef"),o.ref],[t("rcDate"),dt],[t("rcOutlet"),String(o.outlet||"")],[t("rcType"),o.type==="delivery"?t("moDel"):t("moPickup")]];
-  kv.forEach(([k,v])=>add((yy)=>{ x.font=F(17); x.textAlign="left"; x.fillStyle="#555"; x.fillText(k,P,yy+18); x.fillStyle="#111"; x.textAlign="right"; x.font=F(17,700); x.fillText(v,W-P,yy+18); },28));
-  const line=(dash)=>add((yy)=>{ x.save(); x.strokeStyle="#999"; x.setLineDash(dash?[6,5]:[]); x.beginPath(); x.moveTo(P,yy+10); x.lineTo(W-P,yy+10); x.stroke(); x.restore(); },22);
-  line(true);
-  d.items.forEach(it=>{ const ls=wrap(it.name,F(18),W-2*P-150); ls.forEach((l,i)=>add((yy)=>{ x.font=F(18); x.textAlign="left"; x.fillText(l,P,yy+19); if(i===0&&it.amt){ x.textAlign="right"; x.font=F(18,700); x.fillText(it.amt,W-P,yy+19); } },27)); y+=6; });
-  line(true);
-  d.totals.forEach((r,i)=>{ const big=i===d.totals.length-1, ls=wrap(r.label,F(big?22:17,big?800:400),W-2*P-200);
-    ls.forEach((l,j)=>add((yy)=>{ x.font=F(big?22:17,big?800:400); x.textAlign="left"; x.fillText(l,P,yy+(big?23:18)); if(j===0){ x.textAlign="right"; x.fillText(r.val,W-P,yy+(big?23:18)); } },big?34:27)); });
-  line(false);
-  add((yy)=>{ x.font=F(20,800); x.fillStyle="#0E7A3A"; x.textAlign="center"; x.fillText("✓ "+t("rcPaid"),W/2,yy+22); x.fillStyle="#111"; },40);
-  add((yy)=>{ x.font=F(18,700); x.textAlign="center"; x.fillText(t("rcThanks"),W/2,yy+20); },30);
-  add((yy)=>{ x.font=F(13); x.fillStyle="#777"; x.textAlign="center"; x.fillText(t("rcNote"),W/2,yy+14); },22);
+  const sstNo=(oo&&oo.sstNo)||"", brand=S.receiptName||S.nameEn||"";
+  const num=v=>{ const m=String(v||"").match(/([\d][\d,]*\.?\d*)/); return m?parseFloat(m[1].replace(/,/g,"")):0; };
+  const neg=v=>/^\s*[−-]/.test(String(v||"")) || /[−-]\s*RM/.test(String(v||""));
+  const two=n=>(Math.round(n*100)/100).toFixed(2);
+  const T=d.totals, tot=T.length?T[T.length-1]:null, rest=T.slice(0,-1);
+  const pick=re=>rest.find(r=>re.test(r.label));
+  const rSub=pick(/^(小计|Subtotal)/i), rVou=pick(/优惠|Voucher|Promo/i), rBox=pick(/打包|Packag/i), rSst=pick(/SST/i), rDel=pick(/运费|外送|Deliver/i), rRnd=pick(/凑整|Round/i);
+  const known=new Set([rSub,rVou,rBox,rSst,rDel,rRnd]);
+  const qtyOf=it=>{ const m=it.name.match(/\sx(\d{1,3})\s*$/); return m?+m[1]:1; };
+  const parts=it=>{ let n=it.name.replace(/\sx\d{1,3}\s*$/,""), code=""; const m=n.match(/^([A-Z]\d{3}[A-Z]?)\s+(.*)$/); if(m){ code=m[1]; n=m[2]; } let opt=""; const b=n.match(/^(.*?)\s*\[(.*)\]\s*$/); if(b){ n=b[1]; opt=b[2]; } return {code,n,opt}; };
+  const totalQty=d.items.reduce((a,it)=>a+qtyOf(it),0);
+  const ops=[]; let y=P+6; const add=(fn,h)=>{ ops.push([fn,y]); y+=h; };
+  const wrapW=(txt,font,maxW)=>{ x.font=font; const out=[]; let cur=""; String(txt).split(/\s+/).forEach(w=>{ const t2=cur?cur+" "+w:w; if(x.measureText(t2).width>maxW&&cur){ out.push(cur); cur=w; } else cur=t2; }); if(cur) out.push(cur); return out; };
+  const ctr=(txt,font,h,col)=>(/[\u4e00-\u9fff]/.test(txt)?wrap:wrapW)(txt,font,W-2*P).forEach(l=>add((yy)=>{ x.font=font; x.textAlign="center"; x.fillStyle=col||"#111"; x.fillText(l,W/2,yy+h-8); },h));
+  const row=(l,r,font,h,col)=>add((yy)=>{ x.font=font; x.fillStyle=col||"#111"; x.textAlign="left"; x.fillText(l,P,yy+h-8); x.textAlign="right"; x.fillText(r,W-P,yy+h-8); },h);
+  const dash=()=>add((yy)=>{ x.save(); x.strokeStyle="#111"; x.lineWidth=1.5; x.setLineDash([3,3]); x.beginPath(); x.moveTo(P,yy+8); x.lineTo(W-P,yy+8); x.stroke(); x.restore(); },16);
+  const solid=()=>add((yy)=>{ x.save(); x.strokeStyle="#111"; x.lineWidth=2; x.beginPath(); x.moveTo(P,yy+8); x.lineTo(W-P,yy+8); x.stroke(); x.restore(); },16);
+  ctr(S.name||"",F(34,700),46);
+  if(legal) ctr(legal.toUpperCase(),F(17),26);
+  if(brand) ctr(brand.toUpperCase()+" ,",F(17),26);
+  if(oo&&oo.address) ctr(String(oo.address).toUpperCase(),F(17),25);
+  if(oo&&oo.phone) ctr(oo.phone,F(17),28);
+  if(sstNo) ctr("SST NO : "+sstNo,F(17),30);
+  y+=6; ctr("Sales Invoice",F(26,700),42); y+=4;
+  row("DATE&TIME : "+dt,"",F(17),26);
+  row("ORDER# : "+o.ref,o.type==="delivery"?"DELIVERY":"PICKUP",F(17),26);
+  row("OUTLET : "+String(o.outlet||"").toUpperCase(),"",F(15),24,"#333");
+  row("STAFF : ONLINE","",F(17),26);
+  y+=4; solid();
+  row("DESC","QTY      AMT(RM)",F(16,700),24); solid();
+  d.items.forEach(it=>{ const q=qtyOf(it), pp=parts(it), left=(pp.code?`[${pp.code}] `:"")+pp.n, ls=wrap(left,F(18),W-2*P-190);
+    ls.forEach((l,i)=>add((yy)=>{ x.font=F(18); x.fillStyle="#111"; x.textAlign="left"; x.fillText(l,P,yy+20); if(i===0){ x.textAlign="right"; x.fillText(String(q),W-P-120,yy+20); x.fillText(two(num(it.amt)),W-P,yy+20); } },28));
+    if(pp.opt) wrap("  * "+pp.opt,F(15),W-2*P).forEach(l=>add((yy)=>{ x.font=F(15); x.fillStyle="#444"; x.textAlign="left"; x.fillText(l,P,yy+17); },23)); });
+  solid();
+  const sub=rSub?num(rSub.val):d.items.reduce((a,it)=>a+num(it.amt),0);
+  add((yy)=>{ x.font=F(18); x.fillStyle="#111"; x.textAlign="left"; x.fillText("ITEM QTY & AMT",P,yy+20); x.textAlign="right"; x.fillText(String(totalQty),W-P-120,yy+20); x.fillText(two(sub),W-P,yy+20); },28);
+  row("DISC @",(rVou&&neg(rVou.val)?"-":"")+two(rVou?num(rVou.val.replace(/^.*[−-]\s*(?=RM)/,"")):0),F(18),28);
+  if(rBox) row("PACKAGING @",two(num(rBox.val)),F(18),28);
+  if(rSst) row((String(rSst.label).trim()||"SST")+" @",two(num(rSst.val)),F(18),28);
+  if(rDel) row("DELIVERY @",two(num(rDel.val)),F(18),28);
+  rest.filter(r=>!known.has(r)).forEach(r=>row(String(r.label).slice(0,22)+" @",r.val?two(num(r.val)):"",F(18),28));
+  const rv=rRnd?num(rRnd.val)*(neg(rRnd.val)?-1:1):0;
+  row("ROUNDING @",two(rv),F(18),28);
+  y+=6; solid();
+  const totalNum=tot?num(tot.val):(+o.amount||0);
+  add((yy)=>{ x.font=F(34,800); x.fillStyle="#111"; x.textAlign="left"; x.fillText("TOTAL @",P,yy+36); x.textAlign="right"; x.fillText(two(totalNum),W-P,yy+36); },52);
+  solid();
+  row("PAY WITH : ONLINE PAYMENT","",F(17),28);
+  row("RECEIVED : "+two(totalNum),"CHANGE : 0.00",F(17),28);
+  add((yy)=>{ x.font=F(22,800); x.fillStyle="#0E7A3A"; x.textAlign="center"; x.fillText("*** PAID ***",W/2,yy+26); },40);
+  dash();
+  ctr("*** THANK YOU & PLEASE COME AGAIN ***",F(16),26);
+  ctr(t("rcNote"),F(13),22,"#666");
   const H=y+P, sc=2; cv.width=W*sc; cv.height=H*sc; x.scale(sc,sc);
-  x.fillStyle="#fff"; x.fillRect(0,0,W,H); x.fillStyle="#B71C1C"; x.fillRect(0,0,W,8); x.fillStyle="#111"; x.textBaseline="alphabetic";
+  x.fillStyle="#fff"; x.fillRect(0,0,W,H); x.fillStyle="#111"; x.textBaseline="alphabetic";
   ops.forEach(([fn,yy])=>{ x.save(); fn(yy); x.restore(); });
   cv.toBlob(b=>{ if(!b) return; const u=URL.createObjectURL(b), a=document.createElement("a"); a.href=u; a.download=`MengKee-${o.ref}.png`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),30000); },"image/png");
 }

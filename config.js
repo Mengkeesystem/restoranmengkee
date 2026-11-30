@@ -11,6 +11,7 @@ window.SITE = {
   /* ---------- 基本资料 ---------- */
   name: "明记家乡小食店",                 // TODO 确认正式店名
   nameEn: "Meng Kee Restaurant",
+  receiptName: "RESTORAN MENG KEE",         // 客人电子收据上的英文店名（照 POS 收据格式）
   tagline: "家乡的味道，一锅一铲炒出来",
   taglineEn: "Hometown flavours, wok-fried to order",
   logo: "images/logo.png",               // 网站 logo（页头、首页、浏览器分页图标）
@@ -72,7 +73,7 @@ window.SITE = {
   /* hitpay（2026-10-30）：payment.gateway = "hitpay" 时全部分店都用 HitPay；某间写 hitpay: false 就排除（那间暂停网上点餐）。
      HitPay 的 key 放在 Supabase 的 web-hitpay Secrets，不放这里（分店没有自己的账号就用共用账号）。 */
   outlets: [
-    { region: "雪隆区", regionEn: "Klang Valley", delivery: true, name: "OKR", phone: "017-2408981", whatsapp: "60172408981", lat: 3.1064, lng: 101.6765, address: "97, Jln Klang Lama, Batu 3, 58100 Kuala Lumpur, Wilayah Persekutuan Kuala Lumpur",
+    { region: "雪隆区", regionEn: "Klang Valley", delivery: true, sstNo: "W10-2309-32100034", name: "OKR", phone: "017-2408981", whatsapp: "60172408981", lat: 3.1064, lng: 101.6765, address: "97, Jln Klang Lama, Batu 3, 58100 Kuala Lumpur, Wilayah Persekutuan Kuala Lumpur",
       /* 2026-10-26 业主给的店面 Maybank DuitNow 商家 QR（照片解码后重新生成清晰版，内容一字不改） */
       payment: { qr: "images/pay/okr-duitnow.png", bankName: "Maybank (DuitNow QR)", accountName: "RESTORAN MENG KEE" } },
     { hitpay: false, region: "雪隆区", regionEn: "Klang Valley", sst: false, name: "OKR (Scott Garden 对面)", phone: "018-6692638", whatsapp: "60186692638", lat: 3.0954, lng: 101.6738, nameEn: "OKR (opposite Scott Garden)", address: "Restaurant Meng Kee, opposite Scott Garden, Jln Klang Lama, 58200 Kuala Lumpur, Wilayah Persekutuan Kuala Lumpur",
@@ -467,30 +468,31 @@ window.SITE = {
     /* 客人按「+」时跳出的客制化选项（2026-10-26 业主）；分类写 customize: false 就不跳（饮料） */
     customize: {
       options: [
-        { zh: "不要葱", en: "No spring onion" },
-        { zh: "不要蒜米", en: "No garlic" },
-        { zh: "不要芫荽", en: "No coriander" },
-        { zh: "不要辣", en: "Not spicy" },
-        { zh: "少辣", en: "Less spicy" },
-        { zh: "少盐", en: "Less salt" },
-        { zh: "少油", en: "Less oil" },
+        { g: "no", zh: "不要葱", en: "No spring onion" },
+        { g: "no", zh: "不要蒜米", en: "No garlic" },
+        { g: "no", zh: "不要芫荽", en: "No coriander" },
+        { g: "no", zh: "不要辣", en: "Not spicy" },
+        { g: "less", zh: "少辣", en: "Less spicy" },
+        { g: "less", zh: "少盐", en: "Less salt" },
+        { g: "less", zh: "少油", en: "Less oil" },
         /* 2026-11-30 业主给的选项表（只在最后追加，前 7 项的序号不能动，购物车/订单用序号记） */
-        { zh: "不要葱油", en: "No scallion oil" },
-        { zh: "不要酱油", en: "No soy sauce" },
-        { zh: "不要绍兴酒", en: "No Shaoxing wine" },
-        { zh: "少姜", en: "Less ginger" },
-        { zh: "香菜分开", en: "Coriander separate" },
-        { zh: "青葱分开", en: "Spring onion separate" },
-        { zh: "汁分开", en: "Sauce separate" },
-        { zh: "要热（趁热）", en: "Serve hot" },
-        { zh: "换清蒸", en: "Change to plain steamed" },
-        { zh: "加辣椒", en: "Add chili" },
-        { zh: "加多辣", en: "Extra spicy" },
-        { zh: "加姜", en: "Add ginger" },
-        { zh: "加炸葱", en: "Add fried shallots" },
-        { zh: "加香菜", en: "Add coriander" },
-        { zh: "加酒", en: "Add wine" },
+        { g: "no", zh: "不要葱油", en: "No scallion oil" },
+        { g: "no", zh: "不要酱油", en: "No soy sauce" },
+        { g: "no", zh: "不要绍兴酒", en: "No Shaoxing wine" },
+        { g: "less", zh: "少姜", en: "Less ginger" },
+        { g: "add", zh: "香菜分开", en: "Coriander separate" },
+        { g: "add", zh: "青葱分开", en: "Spring onion separate" },
+        { g: "add", zh: "汁分开", en: "Sauce separate" },
+        { g: "add", zh: "要热（趁热）", en: "Serve hot" },
+        { g: "add", zh: "换清蒸", en: "Change to plain steamed" },
+        { g: "add", zh: "加辣椒", en: "Add chili" },
+        { g: "add", zh: "加多辣", en: "Extra spicy" },
+        { g: "add", zh: "加姜", en: "Add ginger" },
+        { g: "add", zh: "加炸葱", en: "Add fried shallots" },
+        { g: "add", zh: "加香菜", en: "Add coriander" },
+        { g: "add", zh: "加酒", en: "Add wine" },
       ],
+      /* g = 分组（add 加/特别要求、less 少、no 不要）：只管显示的分组，顺序（序号）不能改，购物车/订单用序号记 */
       noteMax: 30,   // 「其他要求」最多几个字
     },
     sstRate: 0.06,            // 购物车自动加 SST（6%）；0 = 不加。算法：（食物小计 − 优惠）× 税率，运费不收 SST
