@@ -246,11 +246,11 @@ async function boot(){
   if(!session){ loginView(); return; }
   me=session.user; manualOut=false; clearInterval(outAlarm); outAlarm=null;
   const {data:ok, error} = await sb.rpc("is_web_staff");
-  if(error||!ok){ manualOut=true; await sb.auth.signOut(); loginView("这个账号不在店员白名单里，请联络老板。"); return; }
+  if(error||!ok){ manualOut=true; await sb.auth.signOut({scope:"local"}); loginView("这个账号不在店员白名单里，请联络老板。"); return; }
   /* 角色（2026-10-31，staff.sql）：admin 看全部分店；manager 只看自己的分店（数据库 RLS 本来就挡着，这里只是让画面对得上）。还没跑 staff.sql 就当 admin */
   { const r=await sb.rpc("web_staff_me"); const v=r.data;
     if(!r.error&&v&&typeof v==="object"){ role=v.role==="manager"?"manager":"admin"; myOutlets=Array.isArray(v.outlets)?v.outlets.map(Number).filter(Number.isInteger):[]; }
-    else if(!r.error&&!v){ manualOut=true; await sb.auth.signOut(); loginView("这个账号不在店员白名单里，请联络老板。"); return; }
+    else if(!r.error&&!v){ manualOut=true; await sb.auth.signOut({scope:"local"}); loginView("这个账号不在店员白名单里，请联络老板。"); return; }
     else { role="admin"; myOutlets=[]; } }
   const outs=S.outlets||[], mine=role==="admin"?outs:outs.filter((o,i)=>myOutlets.includes(i));
   $("hUser").innerHTML=`<span class="role ${role==="admin"?"":"mgr"}">${role==="admin"?"管理员 · 全部分店":"分店经理 · "+esc(mine.map(o=>o.name).join("、")||"未指定")}</span>${esc(me.email)}`; $("logoutBtn").hidden=false;
@@ -260,7 +260,7 @@ async function boot(){
   $("m86Btn").hidden=false; $("m86Btn").onclick=()=>setView(view==="m86"?"orders":"m86");
   if(role==="manager"&&mine.length===1){ outletF=mine[0].name; sumOutlet=mine[0].name; }
   $("logoutBtn").onclick=async()=>{ clearInterval(timer); try{ const ps=pushOK()?await pushSub():null; if(ps) await fnPush({action:"unsubscribe",endpoint:ps.endpoint}); }catch(e){}   /* 登出后这台手机不再收通知（下次登录会自动登记回来） */
-    manualOut=true; me=null; pendAlarm.clear(); clearInterval(alarmT); alarmT=null; drawNewBar(); updWarn(); await sb.auth.signOut(); $("viewBtn").hidden=true; $("staffBtn").hidden=true; $("auditBtn").hidden=true; $("m86Btn").hidden=true; role="admin"; myOutlets=[]; outletF=""; sumOutlet=""; view="orders"; history.replaceState(null,"",location.pathname); loginView(); };
+    manualOut=true; me=null; pendAlarm.clear(); clearInterval(alarmT); alarmT=null; drawNewBar(); updWarn(); await sb.auth.signOut({scope:"local"}); $("viewBtn").hidden=true; $("staffBtn").hidden=true; $("auditBtn").hidden=true; $("m86Btn").hidden=true; role="admin"; myOutlets=[]; outletF=""; sumOutlet=""; view="orders"; history.replaceState(null,"",location.pathname); loginView(); };
   app.innerHTML = `<div id="ordView"><div class="hint">🔔 客人在 HitPay 付款成功后，订单会<b>自动变成「已收款」并响铃</b>，不用手动确认。请保持这个页面开着（声音打开），或开启下面的「手机通知」（关掉网页、锁屏也会响）。客人不会另外发 WhatsApp，订单内容就在下面。</div>
     <div class="hint pushbox" id="pushBox" hidden></div>
     <div class="bar"><select id="of">${mine.length>1||role==="admin"?`<option value="">${role==="admin"?"全部分店":"我的全部分店"}</option>`:""}${mine.map(o=>`<option ${o.name===outletF?"selected":""}>${esc(o.name)}</option>`).join("")}</select><select id="dr" title="订单显示几天内的"><option value="3">最近 3 天</option><option value="7">最近 7 天</option><option value="14">最近 14 天</option><option value="30">最近 30 天</option></select><input id="rq" type="search" placeholder="🔍 搜参考号/电话" autocomplete="off" style="max-width:230px"><span class="live"><i></i>自动更新中（每 5 秒）</span><button type="button" id="sndBtn" class="btn sm">🔕 点这里开启提示音</button><button type="button" id="dvBtn" class="btn alt sm" hidden>🛵 设定 Delyva 通知</button><span id="dvSt" class="mut"></span></div>

@@ -21,7 +21,7 @@ function Q(t){ const q={select:()=>q,gte:()=>q,lt:()=>q,order:()=>q,limit:()=>q,
   then:(a,b)=>{ let r; if(t==="web_orders"){ if(__q.fail) r={data:null,error:{message:"Failed to fetch"}}; else if(__q.jwt){ r={data:null,error:{message:"JWT expired",code:"PGRST301"}}; } else r={data:__orders,error:null}; } else r={data:[],error:null}; return Promise.resolve(r).then(a,b); }}; return q; }
 const session=()=>({user:{email:"boss@x.com"},expires_at:Math.floor(Date.now()/1000)+(cfg.get("soon")?60:3600)});
 window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:session()}}),refreshSession:async()=>{ __refresh++; __q.jwt=false; return {data:{session:session()},error:null}; },
-  onAuthStateChange(cb){ window.__cb=cb; },signOut:async()=>{ __signOut++; if(window.__cb) window.__cb("SIGNED_OUT"); }},
+  onAuthStateChange(cb){ window.__cb=cb; },signOut:async(o)=>{ __signOut++; window.__soScope=(o&&o.scope)||"global"; if(window.__cb) window.__cb("SIGNED_OUT"); }},
  rpc:async(n)=>{ if(n==="is_web_staff") return {data:true}; if(n==="web_staff_me") return {data:{role:"admin",outlets:[],email:"boss@x.com"}}; return {data:null}; },
  functions:{invoke:async()=>({data:{configured:false}})}, storage:{from:()=>({createSignedUrls:async()=>({data:[]})})}, from:(t)=>Q(t)})};
 })();`;
@@ -64,6 +64,6 @@ const g=(p,k)=>p.evaluate(k=>window[k],k);
   await p.evaluate(()=>window.__cb("SIGNED_OUT")); await adv(p,500);
   ck(await p.locator('#lbtn').isVisible()&&/登录失效了/.test(await p.locator('#lerr').innerText()),'登录被服务器取消 → 登录页 + 红字「登录失效了（不是你按的登出）」'); ck(await g(p,'__rings')>r0,'并且响铃');
   const r1=await g(p,'__rings'); await adv(p,21000); ck(await g(p,'__rings')>r1,'没重新登录 → 每 20 秒继续响'); await ctx.close(); }
-{ const {ctx,p}=await open(''); await p.click('body'); const r0=await g(p,'__rings'); await p.click('#logoutBtn'); await adv(p,25000);
+{ const {ctx,p}=await open(''); await p.click('body'); const r0=await g(p,'__rings'); await p.click('#logoutBtn'); await adv(p,25000); ck(await g(p,'__soScope')==='local','按登出只登出这一台（scope=local），不会把别的手机/电脑也踢掉');
   ck(await p.locator('#lbtn').isVisible(),'按「登出」→ 回登录页'); ck(!/登录失效/.test(await p.locator('#lerr').innerText()),'手动登出 → 没有「登录失效」警告'); ck(await g(p,'__rings')===r0,'手动登出 → 不响'); await ctx.close(); }
 await b.close(); console.log(bad?`\n❌ ${bad} 项失败`:"\n全部通过"); process.exit(bad?1:0);})();
