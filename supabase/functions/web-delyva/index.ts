@@ -13,6 +13,7 @@
 //   WEB_DELYVA_SENDER_PHONE  分店还没填电话时，给骑手联络的电话
 //   WEB_DELYVA_ITEM_TYPE     默认 FOOD
 //   WEB_DELYVA_SERVICE       想固定用哪个骑手服务（服务代码或名字的一部分，例如 grab）；不填 = 照 WEB_DELYVA_SORT
+//   WEB_DELYVA_EXT_ID / WEB_DELYVA_EXT_ID_<分店序号>   建单时带给 Delyva 的 extId（vendor id，自己定，例如 mengkee-okr；没设就不送）
 //   WEB_DELYVA_ONLY          只用名字/代码含这些字的服务（| 分隔，不分大小写），默认只要即时骑手：instant|grab|lalamove|borzo|pandago|foodpanda|motor|bike|rider|on-demand|ondemand|express
 //   WEB_DELYVA_EXCLUDE       排除这些（默认 same-day|… mpv；另外程序里固定不用名字含单词 car 的服务（汽车，只用摩托 Bike，2026-11-30 业主）|sameday|next-day|nextday|ndd|international|dhl|ecommerce|e-commerce|cargo|lorry|truck|van|4x4|economy|pickup point|drop）
 //   WEB_DELYVA_SORT          fastest（默认）= 按 Delyva 报价的 duration（送达时间）最短；没有 duration（-1）的排后面，同样就照 Delyva 的顺序；cheapest = 最便宜
@@ -28,7 +29,7 @@
 // API 格式照 Delyva 官方 WooCommerce 插件（github.com/delyva/wp-delyvax）。
 // =====================================================================
 
-const VERSION = "2026-11-30b";   // 改程序就改这个，员工后台会显示，方便确认部署的是哪一版
+const VERSION = "2026-12-16a";   // 改程序就改这个，员工后台会显示，方便确认部署的是哪一版
 const env = (k: string, d = "") => (Deno.env.get(k) ?? d).trim();
 const SB_URL = env("SUPABASE_URL");
 const SRK = env("SUPABASE_SERVICE_ROLE_KEY");
@@ -50,6 +51,10 @@ const EXCLUDE = words(env("WEB_DELYVA_EXCLUDE", "same-day|sameday|next-day|nextd
 const PREFER = words(env("WEB_DELYVA_PREFER", "grab|lalamove"));
 const preferRank = (x: any) => { const l = svcLabel(x); const i = PREFER.findIndex((w) => l.includes(w)); return i < 0 ? PREFER.length : i; };
 const PICKUP_MIN = Math.max(0, Math.min(120, Number(env("WEB_DELYVA_PICKUP_MIN", "15")) || 15));
+/* 建单时带给 Delyva 的 extId（Delyva 文件：Create Order 的 "extId"，卖家自己定的 vendor id，例如 mengkee-okr）。
+   默认不送；设了 Secret 才送：WEB_DELYVA_EXT_ID_<分店序号>（只给这间分店）优先，没有再用 WEB_DELYVA_EXT_ID（全部分店共用）。
+   只收字母数字 . _ -（最多 64 字），其他字一律去掉。Delyva 如果因为这个栏位拒绝建单，会自动去掉 extId 重试一次（不会让客人的单叫不到车）。 */
+const extIdFor = (idx: unknown) => env(`WEB_DELYVA_EXT_ID_${Number(idx)}`, env("WEB_DELYVA_EXT_ID")).replace(/[^A-Za-z0-9._-]/g, "").slice(0, 64);
 const FN_URL = `${SB_URL}/functions/v1/web-delyva`;
 const ORIGINS = ["https://mengkeesystem.github.io", "https://restoranmengkee.com.my", "https://www.restoranmengkee.com.my"];
 
@@ -251,8 +256,10 @@ async function dispatch(id: number, by: string) {
   // 2) 建单（isDraft:false = 直接下单叫骑手）
   const loc = (addr: string, unit: string, city: string, state: string, pc: string, lat: number, lng: number) =>
     ({ address: addr, address2: unit, city, state, country: "MY", postcode: pc, coordinates: { lat: String(lat), lon: String(lng) } });   // Delyva 要求坐标是文字（2026-10-27 实测 400）
-  const res = await dv("POST", "/order/ms2781/create", {
+  const extId = extIdFor(o.outlet_idx);
+  const createBody: Record<string, unknown> = {
     customerId: Number(DCUST),
+    ...(extId ? { extId } : {}),
     orderNumber: o.ref,
     sender: { contactName: `Restoran Meng Kee ${out.name_en || out.name}`, contactEmail: "", contactNumber: senderPhone,
       location: loc(out.address, "", out.city || "", oState, out.postcode || "", out.lat, out.lng) },
@@ -263,7 +270,17 @@ async function dispatch(id: number, by: string) {
     deliveryService: { ...(pick ? { serviceType: code(pick) } : {}), pickupDateTime: klTime(PICKUP_MIN), codAmount: 0, insuranceAmount: 0, itemType },
     source: "mengkee-website",
     isDraft: false,
-  }, { "idempotency-key": `mk-${o.ref}-${o.courier_status === 900 ? Date.now() : "1"}` });
+  };
+  const idem = { "idempotency-key": `mk-${o.ref}-${o.courier_status === 900 ? Date.now() : "1"}` };
+  let res: any;
+  try { res = await dv("POST", "/order/ms2781/create", createBody, idem); }
+  catch (e) {
+    if (extId && /ext|vendor|unknown|additional|not allowed|invalid/i.test(String((e as Error).message))) {   // 可能是 extId 这个栏位被拒：去掉再叫一次
+      console.warn(`dispatch ${o.ref}: Delyva 不接受 extId（${String((e as Error).message).slice(0, 120)}），改成不带 extId 重试`);
+      delete createBody.extId;
+      res = await dv("POST", "/order/ms2781/create", createBody, idem);
+    } else throw e;
+  }
   const ds = res?.deliveryService || res?.data?.deliveryService || res?.data || {};
   const orderId = ds.orderId || ds.id;
   if (!orderId) throw new Error(`Delyva 没有回传订单号${pick ? "" : "（报价也没有服务：" + quoteRaw + "）"}：${JSON.stringify(res ?? null).slice(0, 160)}`);
