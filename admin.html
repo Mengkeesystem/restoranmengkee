@@ -30,6 +30,7 @@ header .sp{flex:1}
 .btn.alt{background:#fff;color:var(--p);border:2px solid var(--p)}
 .btn.ok{background:var(--ok)}
 .btn.sm{padding:6px 12px;min-height:34px;font-size:13px}
+a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 .btn:disabled{opacity:.5}
 .card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:3px 3px 0 rgba(180,35,42,.10)}
 input,select{width:100%;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);font-family:inherit;background:#fff}
@@ -122,7 +123,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:#FFFBF0;border:1px sol
 </style>
 </head>
 <body>
-<header><img src="images/logo.png" alt=""><b id="hTitle">店员后台 · 付款确认</b><span class="sp"></span><button class="btn sm" id="instBtn" hidden>📲 安装 App</button><button class="btn alt sm" id="m86Btn" hidden>🍽️ 菜单开关</button><button class="btn alt sm" id="staffBtn" hidden>👥 店员</button><button class="btn alt sm" id="auditBtn" hidden>🧾 操作记录</button><button class="btn alt sm" id="viewBtn" hidden>📊 每月总结</button><span id="hUser" class="live"></span><button class="btn alt sm" id="logoutBtn" hidden>登出</button></header>
+<header><img src="images/logo.png" alt=""><b id="hTitle">店员后台 · 付款确认</b><span class="sp"></span><a class="btn alt sm" id="siteBtn" href="https://restoranmengkee.com.my/" target="_blank" rel="noopener">🌐 官网</a><button class="btn sm" id="instBtn" hidden>📲 安装 App</button><button class="btn alt sm" id="m86Btn" hidden>🍽️ 菜单开关</button><button class="btn alt sm" id="staffBtn" hidden>👥 店员</button><button class="btn alt sm" id="auditBtn" hidden>🧾 操作记录</button><button class="btn alt sm" id="viewBtn" hidden>📊 每月总结</button><span id="hUser" class="live"></span><button class="btn alt sm" id="logoutBtn" hidden>登出</button></header>
 <div class="wrap" id="app"></div>
 <input type="file" id="shotIn" accept="image/*" capture="environment" hidden>
 
