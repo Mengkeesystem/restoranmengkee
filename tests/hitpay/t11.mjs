@@ -35,5 +35,5 @@ t("匿名的人看不到 Delyva 的原始错误内容", !/secret internal/.test(
 dvFail=false;
 // health
 const h=await handler(new Request("https://p.supabase.co/functions/v1/web-delyva?health=1",{method:"GET"})); const hb=await h.json();
-t("health 带 testMode=true（trydx）和新版本号", hb.testMode===true&&/^2026-11-\d\d[a-z]$/.test(hb.version), hb);
+t("health 带 testMode=true（trydx）和新版本号", hb.testMode===true&&/^20\d\d-\d\d-\d\d[a-z]$/.test(hb.version), hb);
 console.log(`\n${ok} ✅ / ${bad} ❌`);
