@@ -29,7 +29,7 @@
 // API 格式照 Delyva 官方 WooCommerce 插件（github.com/delyva/wp-delyvax）。
 // =====================================================================
 
-const VERSION = "2026-12-17a";   // 改程序就改这个，员工后台会显示，方便确认部署的是哪一版
+const VERSION = "2026-12-17b";   // 改程序就改这个，员工后台会显示，方便确认部署的是哪一版
 const env = (k: string, d = "") => (Deno.env.get(k) ?? d).trim();
 const SB_URL = env("SUPABASE_URL");
 const SRK = env("SUPABASE_SERVICE_ROLE_KEY");
@@ -190,7 +190,10 @@ async function quoteFor(out: any, d: any, weight: number) {
   };
   const listOf = (q: any): any[] => {
     const c = q?.data?.services ?? q?.services ?? q?.data?.quotes ?? q?.data;
-    return Array.isArray(c) ? c.filter((s) => s && (s.service || s.code || s.serviceCode)) : [];
+    const kept = Array.isArray(c) ? c.filter((s) => s && (s.service || s.code || s.serviceCode)) : [];
+    // 排查 Pandago（2026-12-17）：Delyva 原始回传有几个、被我们格式检查丢掉了几个（只印名字/字段名，不印内容）
+    console.log(`quote 原始回传 ${Array.isArray(c) ? c.length : "非数组:" + Object.keys(q?.data ?? q ?? {}).join(",")} 个，保留 ${kept.length} 个${Array.isArray(c) && c.length !== kept.length ? `；丢掉的字段：${c.filter((x: any) => !kept.includes(x)).map((x: any) => Object.keys(x || {}).join("/")).join(" | ").slice(0, 200)}` : ""}；全部名字：${Array.isArray(c) ? c.map((x: any) => String(x?.service?.name || x?.name || x?.code || "?").slice(0, 40)).join(", ") : "-"}`);
+    return kept;
   };
   let itemType = ITEM_TYPE, q: any = await quote(itemType), services = listOf(q);
   const quoteRaw = JSON.stringify(q ?? null).slice(0, 160);
