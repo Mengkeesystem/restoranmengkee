@@ -29,7 +29,7 @@
 // API 格式照 Delyva 官方 WooCommerce 插件（github.com/delyva/wp-delyvax）。
 // =====================================================================
 
-const VERSION = "2026-12-16a";   // 改程序就改这个，员工后台会显示，方便确认部署的是哪一版
+const VERSION = "2026-12-17a";   // 改程序就改这个，员工后台会显示，方便确认部署的是哪一版
 const env = (k: string, d = "") => (Deno.env.get(k) ?? d).trim();
 const SB_URL = env("SUPABASE_URL");
 const SRK = env("SUPABASE_SERVICE_ROLE_KEY");
@@ -174,13 +174,20 @@ const svcLabel = (x: any) => [svcName(x), svcCode(x), x?.service?.code, x?.servi
 const instant = (x: any) => { const l = svcLabel(x); return (!ONLY.length || ONLY.some((w) => l.includes(w))) && !EXCLUDE.some((w) => l.includes(w)) && !/\bcar\b/.test(l); };   // 汽车（Car）不用，只用摩托 Bike（2026-11-30 业主）
 async function quoteFor(out: any, d: any, weight: number) {
   const dpc = postcodeOf(d.address), dState = stateFromPostcode(dpc), oState = STATE[out.state] || stateFromPostcode(out.postcode);
-  const quote = (itemType: string) => dv("POST", "/service/instantQuote/", {
+  const qExt = extIdFor(out.idx);   // vendor id（Pandago 要用，2026-12-17）：报价也带上；Delyva 拒绝就去掉重问
+  const quote1 = (itemType: string, withExt: boolean) => dv("POST", "/service/instantQuote/", {
     customerId: Number(DCUST),
+    ...(withExt && qExt ? { extId: qExt } : {}),
     origin: { address1: out.address, address2: "", city: out.city || "", state: oState, postcode: out.postcode || "", country: "MY", coord: { lat: out.lat, lon: out.lng } },
     destination: { address1: d.address, address2: d.unit || "", city: cityOf(d.address, dpc), state: dState, postcode: dpc, country: "MY", coord: { lat: d.lat, lon: d.lng } },
     weight: { value: weight, unit: "kg" },
     itemType,
   }, {}, 2);   // 报价失败（网络/5xx）再试一次
+  const quote = async (itemType: string) => {
+    if (!qExt) return quote1(itemType, false);
+    try { return await quote1(itemType, true); }
+    catch (e) { console.log(`quote 带 extId 失败，去掉重问：${String((e as any)?.message || e).slice(0, 120)}`); return quote1(itemType, false); }
+  };
   const listOf = (q: any): any[] => {
     const c = q?.data?.services ?? q?.services ?? q?.data?.quotes ?? q?.data;
     return Array.isArray(c) ? c.filter((s) => s && (s.service || s.code || s.serviceCode)) : [];
